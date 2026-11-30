@@ -12,6 +12,7 @@ from components.admin import show_admin
 from components.feedback import show_feedback
 from components.account import initialize_session, is_authenticated, show_account
 from components.home import show_home
+from components.purchase_budget import show_purchase_budget
 from components.demo import show_demo
 from components.markets import show_markets
 from components.premium import show_premium
@@ -45,6 +46,10 @@ if st.query_params.get("reset_token"):
 
 from components.usage_measurement import measure, show_measurement_choice
 
+if st.query_params.get("budget") == "1":
+    st.query_params.pop("budget", None)
+    st.session_state["main_navigation"] = "Mon budget"
+
 page = show_sidebar()
 show_measurement_choice()
 if page in {"Démonstration", "Analyser", "Premium"}:
@@ -52,6 +57,8 @@ if page in {"Démonstration", "Analyser", "Premium"}:
 
 if page == "Accueil":
     show_home()
+elif page == "Mon budget":
+    show_purchase_budget()
 elif page == "Analyser":
     show_property_analysis()
 elif page == "Marché":

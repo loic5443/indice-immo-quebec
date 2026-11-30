@@ -3,7 +3,7 @@
 import streamlit as st
 
 
-PRIMARY_PAGES = ["Accueil", "Analyser", "Mes propriétés", "Marché", "Premium"]
+PRIMARY_PAGES = ["Accueil", "Mon budget", "Analyser", "Mes propriétés", "Marché", "Premium"]
 SECONDARY_PAGES = ["Espace créateur", "Mon compte", "À propos", "Confidentialité", "Donner mon avis", "Démonstration"]
 PAGE_ALIASES = {
     "Analyse immobilière": "Analyser",

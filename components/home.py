@@ -45,6 +45,8 @@ def show_home() -> None:
         with premium:
             st.write("")
             st.button("Découvrir Premium", on_click=go_to, args=("Premium",), width="stretch")
+    st.button("Estimer mon budget d’achat maximal", on_click=go_to, args=("Mon budget",), key="home_budget", width="stretch")
+    st.caption("Un prix de recherche estimé selon votre revenu, vos dettes et vos hypothèses. Gratuit, sans compte; à confirmer avec votre prêteur.")
     st.button("Essayer un exemple complet", on_click=go_to, args=("Démonstration",), key="home_demo")
     st.caption("Vous consultez Centris ? Relevez l’adresse, le prix demandé et les caractéristiques, puis saisissez-les dans Cenlio. Les annonces ne sont pas importées automatiquement. Cenlio est un service indépendant, sans affiliation avec Centris.")
     st.link_button("Chercher une propriété sur Centris", "https://www.centris.ca/fr")
