@@ -52,8 +52,8 @@ def show_purchase_budget():
         st.metric('Plafond respectant aussi votre limite mensuelle', money(math.floor(result['chosen'] / 100) * 100))
     st.caption('Plafonds arrondis vers le bas à 100 $. Le détail ci-dessous utilise le résultat avant cet arrondi. Ne prenez pas le plafond comme un objectif à atteindre à tout prix.')
     st.metric('Coût mensuel des frais saisis au prix retenu', money(result['monthly_cost']))
-    st.write(f"Hypothèque : {money(result['payment'])}/mois · prêt, prime financée comprise : {money(result['mortgage'])}.")
-    st.write(f"Prime d’assurance prêt estimée : {money(result['premium'])}. Taxe québécoise sur cette prime : {money(result['premium_tax'])}, à prévoir en plus au comptant, hors mise de fonds.")
+    st.write(f"Hypothèque : {money(result['payment'])}/mois · prêt, prime financée comprise : {money(result['mortgage'])}.".replace("$", r"\$"))
+    st.write(f"Prime d’assurance prêt estimée : {money(result['premium'])}. Taxe québécoise sur cette prime : {money(result['premium_tax'])}, à prévoir en plus au comptant, hors mise de fonds.".replace("$", r"\$"))
     st.caption('Le notaire, l’inspection, les droits de mutation, le déménagement et les autres frais d’achat restent à prévoir séparément. Aucun crédit d’impôt, revenu locatif ou remboursement n’est présumé. Votre budget de vie et votre épargne de précaution restent à vérifier.')
     with st.expander('Comment ce budget est calculé'):
         st.write(f"Taux de qualification : {result['qualifying_rate']:.2f} % (le plus élevé entre le taux saisi + 2 points et 5,25 %). Ratios au résultat : logement {result['gds']:.1f} %; logement et dettes {result['tds']:.1f} %.")
