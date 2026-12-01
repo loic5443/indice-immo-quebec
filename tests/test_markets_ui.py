@@ -75,6 +75,11 @@ class MarketsUiTests(unittest.TestCase):
             "    page.municipalities, page.comparison = original_municipalities, original_comparison\n"
         ).run(timeout=20)
         app.multiselect(key="municipal_selected").set_value(["Montréal", "Québec"]).run(timeout=20)
+        # Opening and selecting is free; the explicit result action is metered.
+        self.assertFalse(app.selectbox)
+        from unittest.mock import patch
+        with patch('components.tool_access.allow_result', return_value=True):
+            app.button(key="market_calculate").click().run(timeout=20)
         self.assertEqual(app.selectbox(key="municipal_indicator_view").value, "population")
         self.assertTrue(any("Visualisation des données officielles" in item.value for item in app.caption))
         self.assertEqual(list(app.exception), [])

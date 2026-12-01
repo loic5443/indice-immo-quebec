@@ -1,0 +1,7 @@
+CREATE TABLE IF NOT EXISTS tool_allowances (
+ user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ tool TEXT NOT NULL,
+ result_key TEXT NOT NULL,
+ created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ PRIMARY KEY(user_id, tool)
+);

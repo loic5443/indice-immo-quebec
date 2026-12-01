@@ -1894,6 +1894,9 @@ def show_property_analysis() -> None:
             st.session_state.pop("analysis_calculation_signature", None)
             st.session_state["analysis_calculation_errors"] = errors
         else:
+            from components.tool_access import allow_result
+            if not allow_result('analysis', signature):
+                return
             st.session_state["analysis_calculation_requested"] = True
             st.session_state["analysis_calculation_signature"] = signature
             st.session_state["analysis_calculation_errors"] = []
@@ -1913,6 +1916,9 @@ def show_property_analysis() -> None:
         st.caption("Créez un compte pour enregistrer votre profil et sauvegarder cette analyse.")
     from components.usage_measurement import measure
     measure("analysis_completed")
+    from components.tool_access import allow_result
+    if not allow_result('analysis', signature):
+        return
     _show_results(inputs, calculate_analysis(inputs), profile, address_lookup)
 
 
@@ -2256,7 +2262,12 @@ def _show_results(inputs: PropertyInputs, result: AnalysisResult, profile: str, 
         st.caption(f"Projection à {inputs.holding_period_years} ans : flux mensuel hypothétique {_money(result.projected_cash_flow_monthly)}, fondé seulement sur les croissances de loyers et dépenses saisies.")
     with risks_tab:
         show_immoengine_result(engine_result)
-        scenarios, resilience = show_scenarios(inputs, engine_result.profile)
+        if is_authenticated() and can_use(current_user(), "advanced_comparisons"):
+            scenarios, resilience = show_scenarios(inputs, engine_result.profile)
+        else:
+            scenarios, resilience = [], {}
+            st.info("Les scénarios personnalisés sont inclus dans Premium. Les repères de base de votre premier calcul restent disponibles.")
+            st.button("Tester mes scénarios avec Premium", on_click=go_to, args=("Premium",), key="scenario_upgrade")
     with details_tab:
         st.subheader("Méthode et limites")
         st.write("ImmoValue est une fourchette expérimentale issue des comparables que vous fournissez. Le rôle municipal est une valeur fiscale officielle, distincte d’une valeur marchande. ImmoScore mesure l’adéquation de vos hypothèses à votre profil; il ne constitue pas une recommandation.")

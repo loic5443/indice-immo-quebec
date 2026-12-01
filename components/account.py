@@ -300,7 +300,7 @@ def show_account() -> None:
             st.caption("Le statut Premium est prévu techniquement; aucun paiement réel n'est activé.")
         return
 
-    st.write("Créez un compte local pour sauvegarder vos analyses, ou connectez-vous à un compte existant.")
+    st.write("Créez votre compte par courriel pour essayer les outils et sauvegarder vos analyses, ou connectez-vous. Un premier résultat est offert par outil; Premium débloque de nouveaux calculs.")
     from components.password_recovery import show_recovery
     if show_recovery(DATABASE_PATH):
         return

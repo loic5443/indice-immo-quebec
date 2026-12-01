@@ -53,6 +53,8 @@ def show_privacy() -> None:
     account.button("Gérer mes données", type="primary", on_click=go_to, args=("Mon compte",), width="stretch")
     analysis.button("Analyser une propriété", on_click=go_to, args=("Analyser",), width="stretch")
 
+    st.markdown("### Essais gratuits")
+    st.write("Pour appliquer votre premier résultat gratuit par outil, Cenlio conserve avec votre compte le nom de l’outil, la date et une empreinte du calcul. Les montants de budget et de renouvellement ne sont pas enregistrés dans ce compteur. Il est supprimé avec votre compte et figure dans l’export de vos données.")
     st.markdown("### Courriels liés à votre compte")
     st.write("Une demande de récupération de mot de passe peut envoyer un lien temporaire à votre courriel. Les notifications d’alertes exigent un consentement séparé; les courriels de récupération ne vous inscrivent à aucune liste marketing.")
     st.markdown("Pour toute question sur vos données : **Cenlio** · [contactcenlio@gmail.com](mailto:contactcenlio@gmail.com)")

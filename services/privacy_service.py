@@ -11,10 +11,11 @@ def export_user_data(user_id, database_path):
     with closing(SQLiteRepository(database_path)._connect()) as connection:
         row = connection.execute("SELECT criteria_json FROM investment_criteria WHERE user_id=?", (user_id,)).fetchone()
         referral = connection.execute("SELECT creator_code,created_at,expires_at FROM creator_referrals WHERE user_id=?",(user_id,)).fetchone()
+        allowances = [dict(row) for row in connection.execute("SELECT tool,result_key,created_at FROM tool_allowances WHERE user_id=?", (user_id,))]
     from services.creator_service import dashboard
     creator = dashboard(user_id,database_path,'live')
     criteria = json.loads(row[0]) if row else {}
-    return json.dumps({"profile":user,"analyses":list_analyses(user_id,database_path),"investment_criteria":criteria,"referral":dict(referral) if referral else None,"creator":creator}, ensure_ascii=False, indent=2)
+    return json.dumps({"profile":user,"analyses":list_analyses(user_id,database_path),"investment_criteria":criteria,"tool_allowances":allowances,"referral":dict(referral) if referral else None,"creator":creator}, ensure_ascii=False, indent=2)
 
 def delete_account(user_id, database_path):
     repository=SQLiteRepository(database_path)

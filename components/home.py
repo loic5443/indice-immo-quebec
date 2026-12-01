@@ -46,11 +46,12 @@ def show_home() -> None:
             st.write("")
             st.button("Découvrir Premium", on_click=go_to, args=("Premium",), width="stretch")
     st.button("Estimer mon budget d’achat maximal", on_click=go_to, args=("Mon budget",), key="home_budget", width="stretch")
-    st.caption("Un prix de recherche estimé selon votre revenu, vos dettes et vos hypothèses. Gratuit, sans compte; à confirmer avec votre prêteur.")
+    st.caption("Un prix de recherche estimé selon votre revenu, vos dettes et vos hypothèses. Premier résultat offert avec un compte; à confirmer avec votre prêteur.")
+    st.button("Mes questions : renouvellement, frais et budget", on_click=go_to, args=("Mes questions",), key="home_questions")
     st.button("Essayer un exemple complet", on_click=go_to, args=("Démonstration",), key="home_demo")
     st.caption("Vous consultez Centris ? Relevez l’adresse, le prix demandé et les caractéristiques, puis saisissez-les dans Cenlio. Les annonces ne sont pas importées automatiquement. Cenlio est un service indépendant, sans affiliation avec Centris.")
     st.link_button("Chercher une propriété sur Centris", "https://www.centris.ca/fr")
-    st.caption("Commencez sans compte ni document. À l’étape suivante, vous choisissez si Cenlio peut consulter les renseignements publics disponibles.")
+    st.caption("Créez votre compte par courriel pour commencer. À l’étape suivante, vous choisissez si Cenlio peut consulter les renseignements publics disponibles.")
     st.caption(
         "Lorsqu’elle est disponible, la première valeur révélée est celle du rôle municipal officiel : un repère fiscal, "
         "pas un prix de vente. Elle peut différer du marché selon l’année du rôle et le secteur. ImmoValue est distincte "

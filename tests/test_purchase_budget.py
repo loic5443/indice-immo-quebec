@@ -69,7 +69,7 @@ class PurchaseBudgetTests(unittest.TestCase):
 class PurchaseBudgetUiTests(unittest.TestCase):
     def test_empty_then_complete_free_form(self):
         from streamlit.testing.v1 import AppTest
-        app = AppTest.from_string('from components.purchase_budget import show_purchase_budget\nshow_purchase_budget()').run()
+        app = AppTest.from_string('from unittest.mock import patch\nfrom components.purchase_budget import show_purchase_budget\nwith patch("components.tool_access.allow_result", return_value=True):\n    show_purchase_budget()').run()
         self.assertFalse(app.exception)
         app.button[0].click().run()
         self.assertTrue(app.warning)

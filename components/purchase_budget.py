@@ -14,7 +14,7 @@ def show_purchase_budget():
     st.title('Quel budget pour acheter votre maison?')
     st.write('Estimez le prix maximal à rechercher selon votre revenu, vos dettes et votre mise de fonds. Ajoutez votre limite mensuelle pour voir aussi un budget qui la respecte.')
     st.info('Un repère pour vos recherches, pas une préapprobation. Le prêteur doit vérifier votre dossier et la propriété. Cette estimation vise une maison ou un condo d’un logement que vous habiterez; elle ne qualifie pas les revenus locatifs ni les dossiers commerciaux.')
-    st.caption('Aucun compte requis. Les montants restent dans cette session et ne sont pas enregistrés dans les statistiques.')
+    st.caption('Premier résultat offert avec votre compte. Premium pour de nouveaux calculs. Les montants ne sont pas enregistrés dans les statistiques.')
     with st.form('purchase_budget_form'):
         left, right = st.columns(2)
         with left:
@@ -45,6 +45,9 @@ def show_purchase_budget():
         return
     if result['chosen'] <= 0:
         st.warning('Aucun prix d’achat positif ne respecte les hypothèses saisies. Vérifiez les coûts, les dettes et votre limite mensuelle avec votre prêteur.')
+        return
+    from components.tool_access import allow_result
+    if not allow_result('budget', [income, down, debts, rate, years, taxes, heat, condo, insurance, maintenance, other, ceiling]):
         return
     st.subheader('Votre budget d’achat estimé')
     st.metric('Plafond selon les ratios de référence', money(math.floor(result['maximum'] / 100) * 100))

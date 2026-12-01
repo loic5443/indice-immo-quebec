@@ -151,6 +151,17 @@ def show_markets() -> None:
             )
         return
 
+    from components.tool_access import allow_result
+    from services.tool_access import result_key
+    selection_key = result_key(sorted(selected))
+    if st.button("Afficher ma comparaison", type="primary", key="market_calculate"):
+        if allow_result('markets', sorted(selected)):
+            st.session_state['market_result_selection'] = selection_key
+    if st.session_state.get('market_result_selection') != selection_key:
+        st.caption('Premier résultat offert avec votre compte; Premium pour comparer de nouvelles municipalités.')
+        return
+    if not allow_result('markets', sorted(selected)):
+        return
     st.markdown("<div class='section-space compact-space'></div><p class='eyebrow'>COMPARAISON OFFICIELLE</p>", unsafe_allow_html=True)
     st.caption(
         f"Données officielles disponibles · année commune : {result['year']} · Source : MAMH, Profil financier des municipalités locales, "
