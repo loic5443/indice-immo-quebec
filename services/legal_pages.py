@@ -29,6 +29,7 @@ def legal_document(kind, environment=None):
 <h2>Compte gratuit et Premium</h2>
 <p>Le compte gratuit donne accès aux outils de base selon les limites affichées dans le produit. Premium ajoute les dossiers sauvegardés, comparaisons, scénarios, rapports et suivis disponibles. Les calculs et alertes dépendent des données disponibles; ils ne garantissent pas une couverture de toutes les propriétés ni une mise à jour en temps réel. Les notifications par courriel dépendent de leur activation et de votre consentement.</p>
 <h2>Prix et paiement</h2>
+<p>Premium individuel correspond à un utilisateur, particulier ou professionnel. Les offres pour équipes et la visibilité professionnelle sont sur devis : les besoins, livrables, prix hors taxes, taxes applicables, durée et modalités doivent être convenus séparément avant toute mise en service. Une demande ou la consultation d’une proposition ne déclenche aucun paiement et ne réserve aucun emplacement. Les placements commandités seront identifiés; aucun volume de vues, de contacts ou de ventes n’est garanti.</p>
 <p>Premium coûte 14,99 $ CAD par mois. L’abonnement est renouvelé automatiquement chaque mois jusqu’à l’annulation du renouvellement. Le prix et le montant total applicable sont affichés avant votre confirmation sur Stripe. Aucun paiement n’est déclenché par la simple consultation d’une page. L’accès payant est activé après vérification du paiement par Cenlio.</p>
 <h2>Annulation de l’abonnement</h2>
 <p>Dans Premium, ouvrez « Gérer mon abonnement et mes factures » pour annuler le renouvellement. Un abonnement actif reste accessible jusqu’à la fin de sa période payée. L’annulation du renouvellement ne déclenche pas, à elle seule, un remboursement. Pour une erreur de paiement ou un recours prévu par la loi, écrivez au support. Vos droits d’annulation, de remboursement et autres recours prévus par les lois applicables demeurent entiers.</p>
@@ -47,6 +48,7 @@ def legal_document(kind, environment=None):
 <h2>Recherches et communications</h2>
 <p>Une recherche d’adresse auprès d’une source publique est effectuée avec votre consentement et transmet à cette source les éléments nécessaires à la recherche. Un courriel de récupération de mot de passe ne vous inscrit pas à une liste marketing. Les mesures analytiques facultatives sont désactivées par défaut et excluent les adresses, montants, comparables, mots de passe et rapports.</p>
 <h2>Programme créateurs</h2><p>Si vous utilisez un code à l’inscription, Cenlio conserve le créateur associé au compte, la date et les commissions liées au premier paiement. Le créateur voit des références et des montants, jamais votre nom, votre courriel ou vos analyses. Aucun cookie publicitaire n’est nécessaire à ce suivi. Les écritures liées aux paiements peuvent devoir être conservées; contactez le responsable pour vos demandes.</p>
+<h2>Demandes professionnelles</h2><p>Avec votre accord, Cenlio conserve le nom d’entreprise, le secteur desservi, le besoin et le nombre d’utilisateurs souhaité pour traiter une demande de devis. Le courriel de votre compte sert au suivi. Les demandes et propositions restent accessibles à votre compte et à l’administration, sans publication automatique ni inscription à une liste marketing. Elles figurent dans votre export et sont supprimées avec votre compte.</p>
 <h2>Conservation et sécurité</h2>
 <p>Les données de votre compte sont conservées pour fournir le service. Les contrôles de compte permettent leur export et leur suppression, sous réserve du traitement préalable d’un abonnement et des obligations de conservation applicables. Des copies peuvent subsister dans les sauvegardes; contactez le responsable pour toute demande relative à celles-ci. L’application utilise des accès limités et des connexions HTTPS, sans garantie d’absence totale d’incident.</p>
 <h2>Vos demandes</h2>
@@ -55,7 +57,7 @@ def legal_document(kind, environment=None):
     return f"""<!doctype html><html lang="fr-CA"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{title} — Cenlio</title>
 <style>body{{font:17px/1.6 system-ui,sans-serif;max-width:850px;margin:40px auto;padding:0 24px;color:#172337;background:#fafbf9}}a{{color:#3452b5}}h1{{line-height:1.2}}h2{{margin-top:32px}}.notice{{padding:16px;background:#eef0ff}}@media print{{nav{{display:none}}body{{background:white;margin:0}}}}</style>
 <nav><a href="/">Cenlio</a> · <a href="/conditions">Conditions</a> · <a href="/confidentialite">Confidentialité</a></nav>
-<main><h1>{title}</h1><p>Version du 3 novembre 2026</p>{body}</main></html>"""
+<main><h1>{title}</h1><p>Version du 1 décembre 2026</p>{body}</main></html>"""
 
 
 @router.get("/conditions", response_class=HTMLResponse)

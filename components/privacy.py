@@ -56,6 +56,7 @@ def show_privacy() -> None:
     st.markdown("### Essais gratuits")
     st.write("Pour appliquer votre premier résultat gratuit par outil, Cenlio conserve avec votre compte le nom de l’outil, la date et une empreinte du calcul. Les montants de budget et de renouvellement ne sont pas enregistrés dans ce compteur. Il est supprimé avec votre compte et figure dans l’export de vos données.")
     st.markdown("### Courriels liés à votre compte")
+    st.write("Les demandes professionnelles et les devis restent privés, accessibles à votre compte et à l’administration Cenlio. Le nom d’entreprise, le secteur, le besoin et le nombre d’utilisateurs servent à préparer et suivre votre proposition. Le courriel de votre compte sert à vous recontacter avec votre accord. Ces demandes figurent dans votre export et sont supprimées avec votre compte; elles ne vous inscrivent pas à une liste marketing.")
     st.write("Une demande de récupération de mot de passe peut envoyer un lien temporaire à votre courriel. Les notifications d’alertes exigent un consentement séparé; les courriels de récupération ne vous inscrivent à aucune liste marketing.")
     st.markdown("Pour toute question sur vos données : **Cenlio** · [contactcenlio@gmail.com](mailto:contactcenlio@gmail.com)")
     st.markdown("[Politique de confidentialité complète](/confidentialite) · [Conditions d’abonnement](/conditions)")

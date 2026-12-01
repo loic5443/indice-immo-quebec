@@ -73,7 +73,10 @@ def show_admin():
  with st.expander("Visites et essais — 7 derniers jours UTC", expanded=True):
   st.caption("Sessions ayant accepté la mesure uniquement. Une session ne correspond pas nécessairement à une personne. Démonstrations distinctes des analyses personnelles; paiements à vérifier dans Stripe.")
   labels={"visit":"Visites mesurées", "demo":"Exemples essayés", "analysis_started":"Analyses ouvertes", "analysis_completed":"Analyses calculées", "premium":"Premium consulté", "checkout_started":"Paiements ouverts"}
-  st.dataframe([{"Étape":labels[key],"Sessions":value} for key,value in summary(DATABASE_PATH).items()], hide_index=True, width="stretch")
+  labels['offers_completed']='Comparaisons hypothécaires calculées'
+  st.dataframe([{"Étape":labels.get(key,key),"Sessions":value} for key,value in summary(DATABASE_PATH).items()], hide_index=True, width="stretch")
+ from components.professionals import show_business_admin
+ show_business_admin(actor)
  from components.creators import show_creator_admin
  show_creator_admin(actor)
  _show_role_data_admin(actor)
