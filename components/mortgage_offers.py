@@ -25,7 +25,7 @@ def show_mortgage_offers():
     st.info('Ce calcul compare deux prêts à taux fixe, avec paiements mensuels et capitalisation semestrielle. Aucun taux du marché n’est fourni. Il ne confirme pas votre admissibilité et ne choisit pas un prêteur.')
     with st.expander('Voir un exemple sans compte'):
         example = compare_offers(100000, 12, MortgageOffer(4, 25, 5000, 0), MortgageOffer(4.5, 25, 0, 0))
-        st.caption('Exemple fictif : prêt de 100 000 $, amortissement de 25 ans, terme de 12 mois. A : taux fixe de 4 %, frais comptant de 5 000 $. B : taux fixe de 4,5 %, aucun frais. Aucune remise. Ce ne sont pas des taux ou offres du marché.')
+        st.caption('Exemple fictif : prêt de 100 000 dollars, amortissement de 25 ans, terme de 12 mois. A : taux fixe de 4 %, frais comptant de 5 000 dollars. B : taux fixe de 4,5 %, aucun frais. Aucune remise. Ce ne sont pas des taux ou offres du marché.')
         st.table([{'Repère': label, 'Offre A': money(example['first'][key]), 'Offre B': money(example['second'][key])}
                   for label, key in [('Paiement mensuel', 'payment'), ('Intérêts + frais sur 12 mois', 'financing_cost'), ('Solde restant', 'remaining')]])
         st.write('Comparez les frais et le solde avec le paiement mensuel. Cet exemple n’utilise aucun de vos renseignements.')
