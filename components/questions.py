@@ -11,6 +11,7 @@ def show_questions():
     choice = st.selectbox('Qu’est-ce que vous voulez savoir?', [
         'Mon hypothèque augmente : combien me restera-t-il?',
         'Quel est mon budget maximal pour acheter?',
+        'Quelle offre hypothécaire me coûte le moins cher?',
         'Cette maison vaut-elle le prix demandé?',
         'Quels frais prévoir au-delà de l’hypothèque?',
         'Quelles municipalités comparer?',
@@ -21,6 +22,9 @@ def show_questions():
     elif choice == 'Quel est mon budget maximal pour acheter?':
         st.write('Mon budget estime un prix maximal selon vos revenus, vos dettes, votre mise de fonds et les dépenses de logement. Ajoutez votre limite mensuelle pour garder un repère adapté à votre vie. Le prêteur reste responsable de la préapprobation.')
         st.button('Estimer mon budget d’achat', on_click=go_to, args=('Mon budget',), type='primary')
+    elif choice == 'Quelle offre hypothécaire me coûte le moins cher?':
+        st.write('Comparez deux offres écrites sur la même durée : paiements, capital remboursé, intérêts, frais, remise et solde restant. Les clauses et votre admissibilité sont à confirmer avec le professionnel.')
+        st.button('Comparer mes offres', on_click=go_to, args=('Comparer mes offres',), type='primary')
     elif choice == 'Cette maison vaut-elle le prix demandé?':
         st.write('Le prix affiché et l’évaluation municipale ne suffisent pas pour établir la valeur marchande. Dans Analyser, ImmoValue compare au moins trois ventes admissibles que vous fournissez, avec la superficie habitable. Sans ces données, Cenlio indique que l’estimation est indisponible.')
         st.button('Analyser la propriété et ses comparables', on_click=go_to, args=('Analyser',), type='primary')

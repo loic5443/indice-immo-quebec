@@ -50,7 +50,14 @@ if st.query_params.get("budget") == "1":
     st.query_params.pop("budget", None)
     st.session_state["main_navigation"] = "Mon budget"
 
-if is_authenticated() and st.session_state.get("return_to_tool_after_auth") in {"Analyser", "Mon budget", "Marché", "Mes questions"}:
+if st.query_params.get("offres") == "1":
+    st.query_params.pop("offres", None)
+    st.session_state["main_navigation"] = "Comparer mes offres"
+if st.query_params.get("pros") == "1":
+    st.query_params.pop("pros", None)
+    st.session_state["main_navigation"] = "Espace professionnels"
+
+if is_authenticated() and st.session_state.get("return_to_tool_after_auth") in {"Analyser", "Mon budget", "Marché", "Mes questions", "Comparer mes offres"}:
     st.session_state["main_navigation"] = st.session_state.pop("return_to_tool_after_auth")
 
 page = show_sidebar()
@@ -68,6 +75,12 @@ elif page == "Mon budget":
     show_purchase_budget()
 elif page == "Analyser":
     show_property_analysis()
+elif page == "Comparer mes offres":
+    from components.mortgage_offers import show_mortgage_offers
+    show_mortgage_offers()
+elif page == "Espace professionnels":
+    from components.professionals import show_professionals
+    show_professionals()
 elif page == "Mes questions":
     from components.questions import show_questions
     show_questions()

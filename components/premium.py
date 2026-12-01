@@ -43,7 +43,7 @@ def _free_estimation_limit(quota_enforced: bool) -> tuple[str, str]:
 
 
 def show_premium() -> None:
-    st.info("Avec un compte gratuit : un premier résultat par outil (budget, analyse de propriété, comparaison municipale et renouvellement). Premium débloque de nouveaux calculs dans ces outils. Les estimations ImmoValue ont leur propre limite ci-dessous.")
+    st.info("Avec un compte gratuit : un premier résultat par outil (budget, analyse de propriété, comparaison municipale, renouvellement et comparaison d’offres hypothécaires). Premium débloque de nouveaux calculs dans ces outils. Les estimations ImmoValue ont leur propre limite ci-dessous.")
     offer, billing_error = available_offer()
     handle_billing_return(current_user() if is_authenticated() else None, DATABASE_PATH)
     free_limit_copy, free_comparison_copy = _free_estimation_limit(quota_is_enforced(DATABASE_PATH))
@@ -144,6 +144,7 @@ def show_premium() -> None:
     premium_header.caption("Premium")
     for values in (
         ("Critères d’achat", "Exemple de démonstration", "Vos seuils et le tri de vos dossiers"),
+        ("Offres hypothécaires à taux fixe", "Une première comparaison avec compte", "Nouveaux calculs et comparaisons"),
         ("Estimations ImmoValue", free_comparison_copy, "Illimitées lorsque calculables"),
         ("Dossiers", "Repères essentiels", "Historique et instantanés complets"),
         ("Comparaison", "Aperçu utile", "Lecture détaillée de deux dossiers"),

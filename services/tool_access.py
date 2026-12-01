@@ -6,7 +6,7 @@ from contextlib import closing
 from repositories.sqlite_repository import SQLiteRepository
 from services.entitlements_service import can_use
 
-TOOLS = {'budget', 'analysis', 'markets', 'renewal'}
+TOOLS = {'budget', 'analysis', 'markets', 'renewal', 'offers'}
 
 
 def result_key(values):

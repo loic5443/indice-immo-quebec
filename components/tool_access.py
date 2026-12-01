@@ -15,7 +15,7 @@ def require_account(page):
     if is_authenticated():
         return True
     st.subheader('Vos chiffres, votre compte Cenlio')
-    st.write('Créez votre compte avec votre courriel pour obtenir un premier résultat gratuit dans chaque outil : budget, analyse de propriété, comparaison municipale et renouvellement. Les nouveaux calculs nécessitent ensuite Premium. Votre premier résultat reste consultable avec les mêmes chiffres.')
+    st.write('Créez votre compte avec votre courriel pour obtenir un premier résultat gratuit dans chaque outil : budget, analyse de propriété, comparaison municipale, renouvellement et comparaison d’offres hypothécaires. Les nouveaux calculs nécessitent ensuite Premium. Votre premier résultat reste consultable avec les mêmes chiffres.')
     st.button('Créer mon compte ou me connecter', type='primary', on_click=open_account, args=(page,), key='tool_account_'+page)
     st.button('Voir un exemple sans compte', on_click=go_to, args=('Démonstration',), key='tool_demo_'+page)
     return False

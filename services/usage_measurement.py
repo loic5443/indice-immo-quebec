@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 import re
 import sqlite3
 
-EVENTS = {"visit", "demo", "analysis_started", "analysis_completed", "premium", "checkout_started"}
+EVENTS = {"visit", "demo", "analysis_started", "analysis_completed", "premium", "checkout_started", "offers_completed"}
 
 def record(path, session, event, consent=False):
     if not consent:
