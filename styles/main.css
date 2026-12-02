@@ -328,6 +328,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
     white-space: normal; overflow-wrap: anywhere; padding: .7rem;
 }
 [data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p { color: #536174 !important; }
+[data-testid="stCaptionContainer"] { opacity: 1 !important; }
 [data-testid="stTextInput"] input, [data-testid="stNumberInput"] input, [data-testid="stTextArea"] textarea { font-size: 16px; }
 @media (max-width: 700px) {
     [data-testid="stMainBlockContainer"] { padding: 1.2rem 1rem 3rem; }

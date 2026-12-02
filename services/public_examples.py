@@ -42,4 +42,3 @@ def video_asset(filename:str):
     if filename not in allowed or not (ASSETS/filename).is_file():
         raise HTTPException(status_code=404)
     return FileResponse(ASSETS/filename,media_type='video/mp4' if filename.endswith('.mp4') else 'image/png',headers={'Cache-Control':'public, max-age=86400'})
-
