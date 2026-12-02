@@ -3,3 +3,13 @@
 # Watching files would restart Streamlit in the middle of that transaction.
 # Production-style sessions therefore reload only when the server is restarted.
 fileWatcherType = "none"
+
+[theme]
+base = "light"
+primaryColor = "#1d4ed8"
+backgroundColor = "#f4f7fb"
+secondaryBackgroundColor = "#ffffff"
+textColor = "#172033"
+
+[client]
+toolbarMode = "minimal"

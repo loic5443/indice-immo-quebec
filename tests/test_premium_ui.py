@@ -35,7 +35,7 @@ page.show_premium()
     def test_guest_sees_concrete_offer_and_local_account_path(self):
         app = self._app(False)
         self.assertFalse(app.exception)
-        text = " ".join(item.value for item in app.markdown) + " ".join(item.value for item in app.info)
+        text = " ".join(item.value for item in app.markdown) + " ".join(item.value for item in app.info) + " ".join(item.value for item in app.subheader)
         self.assertIn("Et si le taux monte ? Et si les loyers baissent ?", text)
         self.assertIn("Aucun paiement n’est demandé", text)
         self.assertIn("Créer mon espace pour être averti", [button.label for button in app.button])
@@ -48,8 +48,8 @@ page.show_premium()
 
     def test_preparation_column_does_not_claim_a_ready_feature(self):
         app = self._app(False)
-        markdown = "\n".join(item.value for item in app.markdown)
-        preparation = markdown.split("En préparation", 1)[1].split("Ce qui se débloque réellement", 1)[0]
+        panel = next(item for item in app.expander if item.label.startswith("En préparation"))
+        preparation = "\n".join(item.value for item in panel.markdown)
         self.assertNotIn("data-pill real'>Disponible</span>", preparation)
         self.assertEqual(preparation.count("Bientôt disponible"), 2)
 

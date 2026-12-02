@@ -77,3 +77,5 @@ def show_mortgage_offers():
         st.write('Quelles sont les conditions de remboursement anticipé, les pénalités, la transférabilité et les conditions de la remise? Les frais sont-ils tous inclus dans les offres écrites? Si vous pensez vendre ou quitter le prêt avant la fin du terme, faites chiffrer cette situation par le prêteur ou le courtier avant de comparer.')
         st.write('Les clauses et la souplesse du prêt ne sont pas notées par Cenlio. Le coût le plus bas dans ce tableau ne constitue pas une recommandation personnalisée.')
         st.link_button('Comprendre le rôle du courtier hypothécaire — AMF', 'https://lautorite.qc.ca/grand-public/finances-personnelles/prets-hypothecaires/le-courtier-hypothecaire-residentiel')
+    from components.tool_access import show_next_comparison
+    show_next_comparison('offers')

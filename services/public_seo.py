@@ -61,7 +61,7 @@ def robots_text():
 
 
 def sitemap_xml():
-    paths = ("/", GUIDE_PATH, "/createurs", "/conditions", "/confidentialite")
+    paths = ("/", GUIDE_PATH, "/exemples", "/budget-achat-maison-quebec", "/comparer-offres-hypothecaires-quebec", "/createurs", "/conditions", "/confidentialite")
     return '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + ''.join('<url><loc>' + ORIGIN + path + '</loc></url>' for path in paths) + '</urlset>'
 
 

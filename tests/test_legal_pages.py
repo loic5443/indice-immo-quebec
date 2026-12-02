@@ -16,7 +16,8 @@ class PublicLegalPagesTests(unittest.TestCase):
                 self.assertEqual(response.status_code, 200)
                 self.assertIn("text/html", response.headers["content-type"])
                 self.assertIn('lang="fr-CA"', response.text)
-                self.assertIn("loicstpierre29@gmail.com", response.text)
+                self.assertIn("contactcenlio@gmail.com", response.text)
+                self.assertNotIn("loicstpierre", response.text.lower())
                 self.assertNotIn("private-key-never-publish", response.text)
             self.assertIn("ne sont pas encore ouverts", client.get("/conditions").text)
 

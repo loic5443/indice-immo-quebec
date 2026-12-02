@@ -10,6 +10,9 @@ from services.public_seo import guide_html, robots_text, sitemap_xml
 
 from data.database import DATABASE_PATH
 from services.billing_api import app
+from services.public_examples import router as examples_router
+
+app.include_router(examples_router)
 
 
 @app.get("/_deployment/ready")

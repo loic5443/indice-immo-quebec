@@ -28,3 +28,20 @@ def allow_result(tool, values):
     st.button('Débloquer mes nouveaux calculs avec Premium', type='primary', on_click=go_to, args=('Premium',), key='upgrade_'+tool)
     st.caption('Le prix et les conditions sont présentés avant tout paiement. Aucun abonnement ne démarre en cliquant ici.')
     return False
+
+
+def show_next_comparison(tool):
+    """Offer the relevant next step after a real, successful free result."""
+    from services.entitlements_service import can_use
+    user = current_user() if is_authenticated() else None
+    if not user or can_use(user, 'advanced_comparisons'):
+        return
+    titles = {'budget': 'Et si votre mise de fonds ou les dépenses changent?',
+              'offers': 'Vous recevez une autre offre? Comparez-la aussi.'}
+    if tool not in titles:
+        return
+    with st.container(border=True):
+        st.subheader(titles[tool])
+        st.write('Votre premier résultat reste consultable avec les mêmes chiffres. Premium permet de tester de nouveaux montants et de comparer d’autres possibilités.')
+        st.button('Voir ce que Premium débloque', on_click=go_to, args=('Premium',), key='next_comparison_'+tool, width='stretch')
+        st.caption('Consultez le tarif et les conditions avant de choisir. Aucun paiement ne démarre ici.')

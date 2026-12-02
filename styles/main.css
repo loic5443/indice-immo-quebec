@@ -1,6 +1,6 @@
 :root {
     --ink: #172033;
-    --muted: #667085;
+    --muted: #536174;
     --line: #e4e8ef;
     --surface: #ffffff;
     --canvas: #f4f7fb;
@@ -65,6 +65,7 @@ p, li, label { color: var(--ink); }
 .data-card h3 { margin: 0.55rem 0 0.2rem !important; }
 .dossier-preview, .official-role-card { background: linear-gradient(145deg, #10233f, #1f4f92); color: #fff; padding: 1.55rem; border-radius: 18px; box-shadow: var(--shadow); }
 .dossier-preview h3, .official-role-card h3 { color: #fff !important; margin: 1rem 0 !important; }
+.dossier-preview p, .official-role-card p { color: #edf4ff !important; }
 .preview-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: .7rem; }
 .preview-grid div { padding: .8rem; border-radius: 12px; background: rgba(255,255,255,.12); }
 .preview-grid small { display: block; color: #dbeafe; margin-bottom: .35rem; }
@@ -314,3 +315,27 @@ button, .stButton > button { white-space: normal; overflow-wrap: anywhere; min-h
 }
 [data-testid="stNumberInput"] button *,
 [data-testid="stDateInput"] button * { color: inherit !important; }
+
+/* Clear reading surfaces and touch targets on every device. */
+[data-testid="stMainBlockContainer"] { max-width: 1180px; margin: auto; padding: 2rem 2rem 3rem; }
+[data-testid="stButton"] > button, [data-testid="stLinkButton"] > a,
+[data-testid="stDownloadButton"] > button, [data-testid="stFormSubmitButton"] > button { min-height: 44px; }
+button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible {
+    outline: 3px solid #1d4ed8 !important; outline-offset: 3px;
+}
+[data-testid="stMarkdownContainer"] table { width: 100%; table-layout: fixed; background: #fff; color: #172033; }
+[data-testid="stMarkdownContainer"] th, [data-testid="stMarkdownContainer"] td {
+    white-space: normal; overflow-wrap: anywhere; padding: .7rem;
+}
+[data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p { color: #536174 !important; }
+[data-testid="stTextInput"] input, [data-testid="stNumberInput"] input, [data-testid="stTextArea"] textarea { font-size: 16px; }
+@media (max-width: 700px) {
+    [data-testid="stMainBlockContainer"] { padding: 1.2rem 1rem 3rem; }
+    .hero-image-panel { min-height: 0; padding: 1.6rem 1.3rem; }
+    .hero-content { padding: 0; }
+    .hero-title { font-size: 2rem; }
+    .hero-copy { font-size: 1rem; line-height: 1.5; }
+    .hero-proof { margin-top: 1rem; }
+    .section-space { height: 1.6rem; }
+    [data-testid="stMarkdownContainer"] th, [data-testid="stMarkdownContainer"] td { padding: .45rem; font-size: .85rem; }
+}

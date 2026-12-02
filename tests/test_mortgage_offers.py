@@ -55,7 +55,7 @@ class MortgageOffersTests(unittest.TestCase):
         app = AppTest.from_string('''
 from unittest.mock import patch
 from components.mortgage_offers import show_mortgage_offers
-with patch('components.tool_access.is_authenticated', return_value=True), patch('components.mortgage_offers.allow_result', return_value=True):
+with patch('components.tool_access.is_authenticated', return_value=True), patch('components.tool_access.current_user', return_value={'id':1,'plan':'free','role':'user'}), patch('components.mortgage_offers.allow_result', return_value=True):
     show_mortgage_offers()
 ''').run(timeout=20)
         app.button[0].click().run()

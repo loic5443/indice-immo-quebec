@@ -79,7 +79,7 @@ class BillingRiskTests(unittest.TestCase):
                           lambda: resolve_review(1, self.fixture.db, "evt_risk", "sub_1")):
             with self.assertRaises(PermissionError):
                 operation()
-        with sqlite3.connect(self.fixture.db) as connection:
+        with closing(sqlite3.connect(self.fixture.db)) as connection, connection:
             connection.execute("UPDATE users SET role='admin' WHERE id=2")
         self.assertEqual(len(open_reviews(2, self.fixture.db)), 1)
         resolve_review(2, self.fixture.db, "evt_risk", "sub_1")

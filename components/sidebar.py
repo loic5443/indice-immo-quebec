@@ -44,6 +44,7 @@ def show_sidebar() -> str:
     st.sidebar.radio(
         "Navigation principale", PRIMARY_PAGES,
         index=None, key="primary_navigation", on_change=_primary_changed,
+        format_func=lambda page: {"Marché":"Comparer des villes", "Mes propriétés":"Mes dossiers", "Mes questions":"Renouvellement et frais"}.get(page,page),
         label_visibility="collapsed",
     )
 
