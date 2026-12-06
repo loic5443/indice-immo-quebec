@@ -1,11 +1,13 @@
 """Single-use emailed recovery tokens, hashed at rest and invalidating sessions."""
 import hashlib
+import logging
 import os
 import secrets
 import time
 from contextlib import closing
 from html import escape
 from urllib.parse import urlsplit
+from urllib.error import HTTPError
 
 from providers.brevo_email import send_email
 from repositories.sqlite_repository import SQLiteRepository
@@ -36,7 +38,7 @@ def request_recovery(email, database_path, environment=None, sender=send_email, 
     now = int(time.time() if now is None else now)
     normalized = str(email).strip().lower()
     if not claim_attempt(normalized, "reset", database_path, now):
-        return True, REQUEST_MESSAGE
+        return False, "Trop de demandes rapprochées. Aucun nouveau courriel n’a été envoyé. Réessayez dans 15 minutes; les liens déjà reçus restent valables 30 minutes après leur envoi."
     user = SQLiteRepository(database_path).get_user_by_email(normalized)
     if user is None:
         return True, REQUEST_MESSAGE
@@ -55,7 +57,10 @@ def request_recovery(email, database_path, environment=None, sender=send_email, 
                f"<p><a href='{escape(url, quote=True)}'>Choisir un nouveau mot de passe</a></p>"
                "<p>Ce lien expire dans 30 minutes et ne peut être utilisé qu’une fois. Si vous n’avez pas fait cette demande, ignorez ce message.</p>",
                environment=delivery_env)
-    except Exception:
+    except Exception as error:
+        # Never log the exception text: providers may include private inputs.
+        status = error.code if isinstance(error, HTTPError) else "transport_error"
+        logging.getLogger(__name__).warning("Recovery delivery failed; status=%s", status)
         with closing(SQLiteRepository(database_path)._connect()) as connection, connection:
             connection.execute("DELETE FROM password_reset_tokens WHERE token_hash=?", (_hash(token),))
         # Do not reveal account existence or expose provider diagnostics.

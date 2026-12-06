@@ -95,7 +95,9 @@ class RecoveryTests(unittest.TestCase):
     def test_reset_throttle_and_login_window_expiry(self):
         for _ in range(3):
             request_recovery("client@example.test", self.db, ENV, self.sender, now=1000)
-        request_recovery("client@example.test", self.db, ENV, self.sender, now=1001)
+        throttled, message = request_recovery("client@example.test", self.db, ENV, self.sender, now=1001)
+        self.assertFalse(throttled)
+        self.assertIn("15 minutes", message)
         self.assertEqual(self.sender.call_count, 3)
         for _ in range(10):
             self.assertTrue(claim_attempt("other@example.test", "login", self.db, now=1000))
