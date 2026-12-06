@@ -25,7 +25,7 @@
 	handle /stripe/test-webhook {
 		reverse_proxy 127.0.0.1:8000
 	}
-	@legal path /conditions /confidentialite /createurs /professionnels /valeur-propriete-quebec /exemples /exemples/valeur /budget-achat-maison-quebec /comparer-offres-hypothecaires-quebec /videos/* /robots.txt /sitemap.xml /video-sitemap.xml /google3f133c0ebac158cc.html
+	@legal path /conditions /confidentialite /createurs /professionnels /valeur-propriete-quebec /exemples /exemples/valeur /budget-achat-maison-quebec /comparer-offres-hypothecaires-quebec /videos/* /robots.txt /sitemap.xml /video-sitemap.xml /google3f133c0ebac158cc.html /google413825d76fa461ac.html
 	handle @legal {
 		reverse_proxy 127.0.0.1:8000
 	}
