@@ -1,5 +1,6 @@
 """Private startup diagnostics: no recipients, credentials, or recovery links."""
 import json
+from collections import Counter
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
@@ -27,3 +28,14 @@ def check_recovery_delivery(environment, *, opener=urlopen):
 
 def log_recovery_delivery(environment):
     print("Recovery delivery health: " + json.dumps(check_recovery_delivery(environment)), flush=True)
+    if not recovery_ready(environment):
+        return
+    # Event counts only: do not fetch email content or expose recipients.
+    try:
+        request = Request("https://api.brevo.com/v3/smtp/statistics/events?days=1&limit=100&sort=desc",
+                          headers={"api-key": environment["BREVO_API_KEY"], "accept": "application/json"})
+        with urlopen(request, timeout=10) as response:
+            events = json.load(response).get("events", [])
+        print("Recovery recent mail events: " + json.dumps(dict(Counter(str(event.get("event", "unknown")) for event in events))), flush=True)
+    except (OSError, URLError, ValueError, TypeError):
+        print("Recovery recent mail events: unavailable", flush=True)
