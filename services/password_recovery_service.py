@@ -42,7 +42,9 @@ def request_recovery(email, database_path, environment=None, sender=send_email, 
         return True, REQUEST_MESSAGE
     token = secrets.token_urlsafe(32)
     with closing(SQLiteRepository(database_path)._connect()) as connection, connection:
-        connection.execute("DELETE FROM password_reset_tokens WHERE expires_at < ? OR user_id=?", (now, user["id"]))
+        # Repeated requests and delayed delivery must not revoke a valid link.
+        # Successful redemption still invalidates every link for this account.
+        connection.execute("DELETE FROM password_reset_tokens WHERE expires_at <= ? OR used_at IS NOT NULL", (now,))
         connection.execute("INSERT INTO password_reset_tokens(token_hash,user_id,expires_at,created_at) VALUES(?,?,?,?)", (_hash(token), user["id"], now + 1800, now))
     url = env["IMMORADAR_PUBLIC_URL"].rstrip("/") + "/?reset_token=" + token
     # Transactional recovery is independent of optional alert/marketing consent.

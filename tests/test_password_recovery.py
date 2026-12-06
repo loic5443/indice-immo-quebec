@@ -60,12 +60,26 @@ class RecoveryTests(unittest.TestCase):
         self.assertFalse(redeem_recovery(token, "new-long-password", "new-long-password", self.db, now=2800)[0])
         self.assertIsNotNone(authenticate_user("client@example.test", "old-long-password", self.db))
 
-    def test_new_request_invalidates_previous_token(self):
+    def test_new_request_preserves_previous_link_until_password_changes(self):
         _, old = self.request()
         _, new = self.request(now=1100)
         self.assertNotEqual(old, new)
-        self.assertFalse(redeem_recovery(old, "new-long-password", "new-long-password", self.db, now=1101)[0])
+        self.assertTrue(redeem_recovery(old, "new-long-password", "new-long-password", self.db, now=1101)[0])
+        self.assertFalse(redeem_recovery(new, "other-long-password", "other-long-password", self.db, now=1102)[0])
+
+    def test_newest_link_also_invalidates_older_links_after_use(self):
+        _, old = self.request()
+        _, new = self.request(now=1100)
         self.assertTrue(redeem_recovery(new, "new-long-password", "new-long-password", self.db, now=1101)[0])
+        self.assertFalse(redeem_recovery(old, "other-long-password", "other-long-password", self.db, now=1102)[0])
+
+    def test_failed_delivery_does_not_revoke_previously_delivered_link(self):
+        _, old = self.request()
+        self.sender.side_effect = RuntimeError("delivery unavailable")
+        request_recovery("client@example.test", self.db, ENV, self.sender, now=1100)
+        with closing(sqlite3.connect(self.db)) as connection:
+            self.assertEqual(connection.execute("SELECT COUNT(*) FROM password_reset_tokens").fetchone()[0], 1)
+        self.assertTrue(redeem_recovery(old, "new-long-password", "new-long-password", self.db, now=1101)[0])
 
     def test_unknown_address_receives_same_public_response(self):
         known, _ = self.request()
