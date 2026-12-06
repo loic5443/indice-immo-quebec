@@ -32,6 +32,8 @@ def metadata(title=TITLE, description=DESCRIPTION, path="/"):
             '<meta name="google-site-verification" content="ru_zdMYM8dMsKIbKy08xdxPFOB8mIg8LakDqlcDz74M">\n'
             '<meta property="og:type" content="website">\n'
             '<meta property="og:site_name" content="Cenlio">\n'
+            f'<meta property="og:image" content="{ORIGIN}/favicon.png">\n'
+            '<meta property="og:image:alt" content="Logo Cenlio">\n'
             '<meta property="og:locale" content="fr_CA">\n'
             f'<meta property="og:title" content="{escape(title, quote=True)}">\n'
             f'<meta property="og:description" content="{escape(description, quote=True)}">\n'
@@ -57,12 +59,31 @@ def guide_html():
 
 
 def robots_text():
-    return "User-agent: *\nAllow: /\nDisallow: /stripe/\nDisallow: /_deployment/\nSitemap: " + ORIGIN + "/sitemap.xml\n"
+    return "User-agent: *\nAllow: /\nDisallow: /stripe/\nDisallow: /_deployment/\nSitemap: " + ORIGIN + "/sitemap.xml\nSitemap: " + ORIGIN + "/video-sitemap.xml\n"
 
 
 def sitemap_xml():
-    paths = ("/", GUIDE_PATH, "/exemples", "/budget-achat-maison-quebec", "/comparer-offres-hypothecaires-quebec", "/createurs", "/conditions", "/confidentialite")
+    paths = ("/", GUIDE_PATH, "/exemples", "/exemples/valeur", "/professionnels", "/budget-achat-maison-quebec", "/comparer-offres-hypothecaires-quebec", "/createurs", "/conditions", "/confidentialite")
     return '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + ''.join('<url><loc>' + ORIGIN + path + '</loc></url>' for path in paths) + '</urlset>'
+
+
+def video_sitemap_xml():
+    from services.public_examples import GUIDES
+    from xml.etree.ElementTree import Element, SubElement, tostring, register_namespace
+    namespace = 'http://www.sitemaps.org/schemas/sitemap/0.9'
+    video_namespace = 'http://www.google.com/schemas/sitemap-video/1.1'
+    register_namespace('', namespace)
+    register_namespace('video', video_namespace)
+    root = Element('{' + namespace + '}urlset')
+    for slug, item in GUIDES.items():
+        url = SubElement(root, '{' + namespace + '}url')
+        SubElement(url, '{' + namespace + '}loc').text = ORIGIN + item['path']
+        video = SubElement(url, '{' + video_namespace + '}video')
+        for key, value in {'thumbnail_loc': ORIGIN + f'/videos/cenlio-{slug}.png',
+                           'title': item['title'], 'description': item['intro'],
+                           'content_loc': ORIGIN + f'/videos/cenlio-{slug}.mp4'}.items():
+            SubElement(video, '{' + video_namespace + '}' + key).text = value
+    return '<?xml version="1.0" encoding="UTF-8"?>\n' + tostring(root, encoding='unicode')
 
 
 def prepare_streamlit():
@@ -78,6 +99,17 @@ def prepare_streamlit():
     if count != 1 or "</head>" not in html:
         raise RuntimeError("Unexpected Streamlit HTML template")
     html = re.sub(r'<html\b[^>]*>', '<html lang="fr-CA">', html, count=1)
+    fallback = '''<noscript><main style="max-width:900px;margin:3rem auto;padding:1rem;font-family:system-ui;color:#172033;background:white">
+<h1>Cenlio — Votre budget. La valeur. Le vrai coût.</h1>
+<p>Préparez votre projet immobilier au Québec : estimez votre budget d’achat, comprenez les repères de valeur d’une propriété et comparez deux offres hypothécaires.</p>
+<p>Ces guides et vidéos fonctionnent sans compte et sans JavaScript :</p><ul>
+<li><a href="/budget-achat-maison-quebec">Jusqu’à quel prix pouvez-vous acheter?</a></li>
+<li><a href="/valeur-propriete-quebec">Cette propriété vaut-elle son prix?</a></li>
+<li><a href="/comparer-offres-hypothecaires-quebec">Quelle offre hypothécaire coûte le moins cher?</a></li>
+<li><a href="/professionnels">Cenlio pour les professionnels</a></li></ul>
+<p>Activez JavaScript pour utiliser les outils avec vos chiffres. Un premier résultat personnel est offert par outil avec un compte; Premium permet de nouveaux calculs. ImmoValue exige les comparables admissibles et la superficie habitable. Les résultats ne remplacent pas une préapprobation ou une évaluation professionnelle.</p>
+<p><a href="mailto:contactcenlio@gmail.com">Contacter Cenlio</a> · <a href="/conditions">Conditions</a> · <a href="/confidentialite">Confidentialité</a></p></main></noscript>'''
+    html = re.sub(r'<noscript>.*?</noscript>', fallback, html, count=1, flags=re.S)
     html = html.replace("</head>", "<!-- cenlio-seo -->" + metadata() + "</head>", 1)
     index.write_text(html, encoding="utf-8")
 

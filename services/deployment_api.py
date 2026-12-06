@@ -6,7 +6,7 @@ from urllib.error import URLError
 from urllib.request import urlopen
 
 from fastapi.responses import HTMLResponse, JSONResponse, Response
-from services.public_seo import guide_html, robots_text, sitemap_xml
+from services.public_seo import guide_html, robots_text, sitemap_xml, video_sitemap_xml
 
 from data.database import DATABASE_PATH
 from services.billing_api import app
@@ -43,6 +43,11 @@ def public_robots():
 @app.get("/sitemap.xml", include_in_schema=False)
 def public_sitemap():
     return Response(sitemap_xml(), media_type="application/xml")
+
+
+@app.get('/video-sitemap.xml', include_in_schema=False)
+def public_video_sitemap():
+    return Response(video_sitemap_xml(), media_type='application/xml')
 
 
 @app.get("/google3f133c0ebac158cc.html", include_in_schema=False)

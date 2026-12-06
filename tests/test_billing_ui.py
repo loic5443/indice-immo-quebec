@@ -59,6 +59,7 @@ page.show_premium()
         app.button(key="billing_signup").click().run(timeout=20)
         self.assertEqual(app.session_state["main_navigation"], "Mon compte")
         self.assertTrue(app.session_state["return_to_premium_after_auth"])
+        self.assertEqual(app.session_state["account_entry_tab"], "Créer un compte")
         self.assertNotIn("return_to_analysis_after_auth", app.session_state)
 
     def test_guest_payment_return_can_navigate_to_login(self):

@@ -57,6 +57,14 @@ if st.query_params.get("pros") == "1":
     st.query_params.pop("pros", None)
     st.session_state["main_navigation"] = "Espace professionnels"
 
+if st.query_params.get("premium") == "1":
+    st.query_params.pop("premium", None)
+    st.session_state["main_navigation"] = "Premium"
+
+if st.query_params.get("analyse") == "1":
+    st.query_params.pop("analyse", None)
+    st.session_state["main_navigation"] = "Analyser"
+
 if is_authenticated() and st.session_state.get("return_to_tool_after_auth") in {"Analyser", "Mon budget", "Marché", "Mes questions", "Comparer mes offres", "Espace professionnels"}:
     st.session_state["main_navigation"] = st.session_state.pop("return_to_tool_after_auth")
 

@@ -304,7 +304,8 @@ def show_account() -> None:
     from components.password_recovery import show_recovery
     if show_recovery(DATABASE_PATH):
         return
-    login_tab, register_tab = st.tabs(["Connexion", "Créer un compte"])
+    entry_tab = st.session_state.get('account_entry_tab', 'Connexion')
+    login_tab, register_tab = st.tabs(["Connexion", "Créer un compte"], default=entry_tab)
     with login_tab:
         with st.form("login_form"):
             email = st.text_input("Adresse courriel", key="login_email")

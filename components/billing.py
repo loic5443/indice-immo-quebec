@@ -26,6 +26,7 @@ def available_offer():
 def _open_account_for_premium():
     """Keep the purchase intent through login and required onboarding."""
     st.session_state["return_to_premium_after_auth"] = True
+    st.session_state["account_entry_tab"] = "Créer un compte"
     st.session_state.pop("return_to_analysis_after_auth", None)
     go_to("Mon compte")
 

@@ -51,6 +51,7 @@ def show_home():
         st.button('Voir l’exemple des deux offres', on_click=go_to, args=('Comparer mes offres',), key='home_offer_example', width='stretch')
         st.button('Essayer un exemple complet', on_click=go_to, args=('Démonstration',), key='home_demo', width='stretch')
         st.link_button('Voir Cenlio en 30 secondes', '/exemples', width='stretch')
+        st.markdown('[Budget d’achat au Québec](/budget-achat-maison-quebec) · [Comparer deux offres hypothécaires](/comparer-offres-hypothecaires-quebec)')
 
     st.markdown("<div class='section-space'></div><h2>Commencez gratuitement. Comparez davantage avec Premium.</h2>", unsafe_allow_html=True)
     for column, number, title, copy in zip(st.columns(3), ('01', '02', '03'),
