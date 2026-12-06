@@ -20,13 +20,14 @@ def run_support_recovery(environment, database_path, *, requester=request_recove
     try:
         descriptor = os.open(marker, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
     except FileExistsError:
-        return
-    os.close(descriptor)
-    user = SQLiteRepository(database_path).get_user_by_email(email)
-    print("Support recovery account: " + ("found" if user else "not_found"), flush=True)
-    if user:
-        ok, _ = requester(email, database_path, environment=environment)
-        print("Support recovery request: " + ("processed" if ok else "unavailable_or_throttled"), flush=True)
+        descriptor = None
+    if descriptor is not None:
+        os.close(descriptor)
+        user = SQLiteRepository(database_path).get_user_by_email(email)
+        print("Support recovery account: " + ("found" if user else "not_found"), flush=True)
+        if user:
+            ok, _ = requester(email, database_path, environment=environment)
+            print("Support recovery request: " + ("processed" if ok else "unavailable_or_throttled"), flush=True)
     # Read provider delivery metadata only, never email content or reset links.
     query = urlencode({"email": email, "days": 1, "limit": 20, "sort": "desc"})
     try:
