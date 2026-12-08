@@ -28,11 +28,11 @@ class PublicExamplesTests(unittest.TestCase):
     def test_professional_page_states_real_scope_and_has_no_automatic_sale(self):
         response = TestClient(app).get('/professionnels')
         self.assertEqual(response.status_code, 200)
-        self.assertIn('14,99', response.text)
-        self.assertIn('un utilisateur', response.text)
+        self.assertIn('199 $ CA/mois', response.text)
+        self.assertIn('Un utilisateur', response.text)
         self.assertIn('sur devis', response.text)
-        self.assertIn('pas encore disponibles', response.text)
-        self.assertIn('/?premium=1', response.text)
+        self.assertIn('cinq', response.text.lower())
+        self.assertIn('/?pros=1', response.text)
         self.assertNotIn('loicstpierre', response.text.lower())
         self.assertNotIn('<form', response.text)
     def test_guides_are_public_and_preserve_trial_and_calculation_limits(self):

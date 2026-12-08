@@ -23,7 +23,7 @@ from components.sidebar import show_sidebar
 from data.database import initialize_database
 
 
-st.set_page_config(page_title="Cenlio | Valeur des propriétés et analyse immobilière au Québec", page_icon=BytesIO(favicon_png()), layout="wide", initial_sidebar_state="collapsed")
+st.set_page_config(page_title="Cenlio | Dossiers vendre pour acheter", page_icon=BytesIO(favicon_png()), layout="wide", initial_sidebar_state="collapsed")
 st.markdown("<script>document.documentElement.lang='fr-CA';document.documentElement.setAttribute('translate','no');</script><meta http-equiv='content-language' content='fr-CA'>", unsafe_allow_html=True)
 
 initialize_database()
@@ -55,7 +55,7 @@ if st.query_params.get("offres") == "1":
     st.session_state["main_navigation"] = "Comparer mes offres"
 if st.query_params.get("pros") == "1":
     st.query_params.pop("pros", None)
-    st.session_state["main_navigation"] = "Espace professionnels"
+    st.session_state["main_navigation"] = "Dossiers professionnels"
 
 if st.query_params.get("premium") == "1":
     st.query_params.pop("premium", None)
@@ -65,7 +65,7 @@ if st.query_params.get("analyse") == "1":
     st.query_params.pop("analyse", None)
     st.session_state["main_navigation"] = "Analyser"
 
-if is_authenticated() and st.session_state.get("return_to_tool_after_auth") in {"Analyser", "Mon budget", "Marché", "Mes questions", "Comparer mes offres", "Espace professionnels"}:
+if is_authenticated() and st.session_state.get("return_to_tool_after_auth") in {"Analyser", "Mon budget", "Marché", "Mes questions", "Comparer mes offres", "Espace professionnels", "Dossiers professionnels"}:
     st.session_state["main_navigation"] = st.session_state.pop("return_to_tool_after_auth")
 
 page = show_sidebar()
@@ -79,6 +79,9 @@ if page in {"Analyser", "Mon budget", "Marché"} and not require_account(page):
 
 if page == "Accueil":
     show_home()
+elif page == "Dossiers professionnels":
+    from components.transition import show_transition
+    show_transition()
 elif page == "Mon budget":
     show_purchase_budget()
 elif page == "Analyser":

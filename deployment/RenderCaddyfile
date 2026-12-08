@@ -16,7 +16,8 @@
 
 :{$PORT:10000} {
 	encode zstd gzip
-	handle /_deployment/ready {
+	@deployment path /_deployment/ready /_deployment/pro-offer
+	handle @deployment {
 		reverse_proxy 127.0.0.1:8000
 	}
 	handle /stripe/webhook {

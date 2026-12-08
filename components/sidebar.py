@@ -3,7 +3,7 @@
 import streamlit as st
 
 
-PRIMARY_PAGES = ["Accueil", "Mon budget", "Comparer mes offres", "Mes questions", "Analyser", "Mes propriétés", "Marché", "Premium"]
+PRIMARY_PAGES = ["Accueil", "Dossiers professionnels", "Mon budget", "Comparer mes offres", "Mes questions", "Analyser", "Mes propriétés", "Marché", "Premium"]
 SECONDARY_PAGES = ["Espace professionnels", "Espace créateur", "Mon compte", "À propos", "Confidentialité", "Donner mon avis", "Démonstration"]
 PAGE_ALIASES = {
     "Analyse immobilière": "Analyser",
@@ -35,7 +35,7 @@ def show_sidebar() -> str:
 
     st.sidebar.markdown(
         "<div class='brand-mark'>CE</div><h2 class='sidebar-brand'>Cenlio</h2>"
-        "<p class='sidebar-tagline'>Valeur, analyse et suivi immobilier.</p>",
+        "<p class='sidebar-tagline'>Vendre pour acheter. Les chiffres au même endroit.</p>",
         unsafe_allow_html=True,
     )
     # A secondary page must not leave the previous primary destination selected:
@@ -48,7 +48,7 @@ def show_sidebar() -> str:
         label_visibility="collapsed",
     )
 
-    st.sidebar.button("Cenlio pour les professionnels", key="secondary_pros", width="stretch", on_click=_secondary, args=("Espace professionnels",))
+    st.sidebar.button("Équipes et devis", key="secondary_pros", width="stretch", on_click=_secondary, args=("Espace professionnels",))
     st.sidebar.button("Gagner avec Cenlio", key="secondary_creators", width="stretch", on_click=_secondary, args=("Espace créateur",))
     st.sidebar.divider()
     account_label = "Mon compte" if "current_user" in st.session_state else "Se connecter"

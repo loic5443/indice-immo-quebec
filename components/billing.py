@@ -49,7 +49,8 @@ def handle_billing_return(user, database_path):
             if not session_id.startswith("cs_") or len(session_id) > 255:
                 raise BillingError("Le retour de paiement est invalide.")
             if confirm_checkout(user["id"], session_id, database_path):
-                st.success("Premium est actif. Retrouvez vos dossiers, comparaisons, rapports et suivi dans votre espace.")
+                active = billing_account(user['id'], database_path)
+                st.success('Cenlio Professionnel est actif. Vous pouvez préparer vos dossiers clients.' if active and active.get('purchased_offer') == 'professional' else "Premium est actif. Retrouvez vos dossiers, comparaisons, rapports et suivi dans votre espace.")
             else:
                 st.info("Votre paiement n’est pas encore confirmé. Vous pouvez actualiser votre abonnement ci-dessous.")
         elif outcome == "portal":

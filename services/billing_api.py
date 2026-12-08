@@ -1,13 +1,14 @@
 """Independent HTTPS webhook service; shares the app's persistent database."""
 from contextlib import asynccontextmanager
 import os
+import logging
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
 from data.database import DATABASE_PATH, initialize_database
-from services.billing_service import BillingError, process_webhook
+from services.billing_service import BillingError, process_webhook, billing_config, professional_price, _provider
 from services.billing_qa_api import router as sandbox_router
 from services.legal_pages import router as legal_router
 
@@ -15,6 +16,14 @@ from services.legal_pages import router as legal_router
 @asynccontextmanager
 async def lifespan(app):
     initialize_database(DATABASE_PATH)
+    app.state.professional_offer_ready = False
+    try:
+        config = billing_config()
+        if config:
+            await run_in_threadpool(professional_price, config, _provider(config))
+            app.state.professional_offer_ready = True
+    except BillingError:
+        logging.getLogger('uvicorn.error').warning('Cenlio: professional catalog not available; checkout remains verified server-side.')
     yield
 
 
@@ -26,6 +35,12 @@ app.include_router(legal_router)
 @app.get("/health")
 def health():
     return {"status": "ok"}
+
+
+@app.get('/_deployment/pro-offer')
+def professional_offer_status():
+    return {'available': bool(getattr(app.state, 'professional_offer_ready', False)),
+            'amount_cents': 19900, 'currency': 'cad', 'interval': 'month', 'new_dossiers': 5}
 
 
 @app.post("/stripe/webhook")

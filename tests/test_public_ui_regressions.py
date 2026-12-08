@@ -100,12 +100,13 @@ class PublicUiRegressionTests(unittest.TestCase):
         self.assertGreater(len(app.metric), 0)
         self.assertEqual(list(app.exception), [])
 
-    def test_home_has_one_premium_alert_section_and_feedback_has_a_sign_in_path(self):
+    def test_home_has_professional_offer_and_feedback_has_a_sign_in_path(self):
         home = self._component("components.home", "show_home")
         home.run(timeout=20)
-        self.assertEqual(sum("Gardez une longueur" in item.value for item in home.get("markdown")), 1)
-        self.assertTrue(any("repère fiscal" in item.value and "pas un prix de vente" in item.value for item in home.caption))
-        self.assertTrue(any("Commencez sans compte ni document" in item.value for item in home.caption))
+        self.assertEqual(list(home.exception), [])
+        self.assertTrue(any('199' in item.value for item in home.caption))
+        self.assertEqual(sum('Voir un dossier exemple, sans compte' == item.label for item in home.button), 1)
+        self.assertTrue(any('Cinq nouveaux dossiers' in item.value for item in home.caption))
         feedback = AppTest.from_string(
             "import components.feedback as page\n"
             "original_is_authenticated = page.is_authenticated\n"

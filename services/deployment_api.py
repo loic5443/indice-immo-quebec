@@ -20,7 +20,7 @@ def ready():
     try:
         uri = Path(DATABASE_PATH).resolve().as_uri() + "?mode=ro"
         with closing(sqlite3.connect(uri, uri=True, timeout=1)) as connection:
-            for table in ("users", "analyses", "billing_accounts", "schema_migrations"):
+            for table in ("users", "analyses", "billing_accounts", "schema_migrations", "transition_dossiers"):
                 connection.execute(f"SELECT 1 FROM {table} LIMIT 1").fetchone()
         with urlopen("http://127.0.0.1:8501/_stcore/health", timeout=2) as response:
             if response.status != 200:

@@ -11,6 +11,7 @@ def _free_estimation_limit(quota_enforced):
     return ("Une estimation ImmoValue complète par mois", "1 complète / mois lorsque calculable") if quota_enforced else ("Quota mensuel désactivé pendant la bêta", "Quota bêta désactivé · estimations lorsque calculables")
 
 def show_premium():
+    st.button('Professionnels : dossiers vendre pour acheter à 199 $ CA/mois', on_click=go_to, args=('Dossiers professionnels',), key='premium_to_professional', width='stretch')
     offer, billing_error = available_offer()
     user = current_user() if is_authenticated() else None
     handle_billing_return(user, DATABASE_PATH)

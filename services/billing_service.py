@@ -10,7 +10,7 @@ import os
 import time
 import uuid
 from contextlib import closing
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from urllib.parse import urlsplit
 
 import stripe
@@ -100,6 +100,32 @@ def premium_offer(environment=None, client=None):
             "tax_inclusive": price.get("tax_behavior") == "inclusive", "automatic_tax": config.automatic_tax}
 
 
+PRO_LOOKUP_KEY = 'cenlio_professional_199_cad_month_v1'
+
+
+def _is_professional_price(price):
+    return (isinstance(price, dict) and price.get('lookup_key') == PRO_LOOKUP_KEY
+            and price.get('unit_amount') == 19900 and price.get('currency') == 'cad'
+            and (price.get('recurring') or {}).get('interval') == 'month'
+            and (price.get('recurring') or {}).get('interval_count', 1) == 1)
+
+
+def professional_price(config, client):
+    result = _call(client.v1.prices.list, {'lookup_keys': [PRO_LOOKUP_KEY], 'active': True, 'limit': 2})
+    if result.get('data'):
+        price = result['data'][0]
+    else:
+        price = _call(client.v1.prices.create, {'currency': 'cad', 'unit_amount': 19900,
+            'recurring': {'interval': 'month'}, 'tax_behavior': 'exclusive',
+            'lookup_key': PRO_LOOKUP_KEY,
+            'product_data': {'name': 'Cenlio Professionnel — 5 nouveaux dossiers par mois'},
+            'metadata': {'cenlio_offer': 'professional'}},
+            options={'idempotency_key': 'cenlio-professional-price-v1-' + config.mode})
+    if not _is_professional_price(price) or not _mode_matches(price, config):
+        raise BillingError('Le tarif professionnel n’a pas pu être confirmé.')
+    return price
+
+
 def billing_account(user_id, database_path):
     with closing(SQLiteRepository(database_path)._connect()) as connection:
         row = connection.execute("SELECT * FROM billing_accounts WHERE user_id=?", (user_id,)).fetchone()
@@ -118,12 +144,19 @@ def effective_plan(user_id, legacy_plan, database_path, now=None, environment=No
     return "premium" if paid else "free"
 
 
-def create_checkout(user_id, database_path, environment=None, client=None):
+def create_checkout(user_id, database_path, environment=None, client=None, offer="premium"):
     config = billing_config(environment)
     if config is None:
         raise BillingError("Les abonnements ne sont pas encore ouverts.")
+    if offer not in {"premium", "professional"}:
+        raise BillingError("Offre inconnue.")
+    if offer == "professional":
+        pro_price = professional_price(config, client or _provider(config))
+        config = replace(config, price_id=pro_price['id'])
     client = client or _provider(config)
-    _price(config, client)
+    price = _price(config, client)
+    if offer == "professional" and price['unit_amount'] != 19900:
+        raise BillingError("Le tarif professionnel n’a pas pu être confirmé.")
     # Serialize attempts for one account, including provider idempotency keys.
     with closing(SQLiteRepository(database_path)._connect()) as connection:
         connection.execute("BEGIN IMMEDIATE")
@@ -150,6 +183,9 @@ def create_checkout(user_id, database_path, environment=None, client=None):
         if attempt and attempt["session_id"]:
             session = _call(client.v1.checkout.sessions.retrieve, attempt["session_id"])
             if session.get("status") == "open":
+                pending_offer = (session.get('metadata') or {}).get('cenlio_offer', 'premium')
+                if pending_offer != offer:
+                    raise BillingError('Un paiement pour une autre offre est déjà ouvert. Contactez Cenlio pour le fermer avant de changer d’offre.')
                 connection.commit()
                 return _safe_url(session.get("url"), "checkout.stripe.com")
             if session.get("status") == "complete":
@@ -166,15 +202,17 @@ def create_checkout(user_id, database_path, environment=None, client=None):
         # Keep the flow tag stable when an idempotent request is retried.
         flow_suffix = "".join(chr(97 + byte % 26) for byte in hashlib.sha256(request_key.encode()).digest()[:8])
         from services.creator_service import referral_metadata
-        creator_tags = referral_metadata(connection, user_id)
+        creator_tags = referral_metadata(connection, user_id) if offer == "premium" else {}
+        if offer == "professional":
+            creator_tags = {"cenlio_offer": "professional"}
         session = _call(client.v1.checkout.sessions.create, {
             "mode": "subscription", "customer": customer_id,
             "locale": "fr-CA", "integration_identifier": "immoradar-premium-" + flow_suffix,
             "client_reference_id": str(user_id), "line_items": [{"price": config.price_id, "quantity": 1}],
             "metadata": creator_tags,
             "subscription_data": {"metadata": {"immoradar_user_id": str(user_id), **creator_tags}},
-            "success_url": config.app_url + "/?billing=success&session_id={CHECKOUT_SESSION_ID}",
-            "cancel_url": config.app_url + "/?billing=cancel",
+            "success_url": config.app_url + "/?billing=success&session_id={CHECKOUT_SESSION_ID}" + ('&pros=1' if offer == 'professional' else ''),
+            "cancel_url": config.app_url + "/?billing=cancel" + ('&pros=1' if offer == 'professional' else ''),
             # Customers are created before Checkout without an address. Tax must
             # use and save the billing address collected on the hosted page.
             "billing_address_collection": "required", "customer_update": {"address": "auto"},
@@ -202,7 +240,7 @@ def create_portal(user_id, database_path, environment=None, client=None):
         raise BillingError("Aucun abonnement n’est associé à votre compte.")
     client = client or _provider(config)
     session = _call(client.v1.billing_portal.sessions.create,
-                    {"customer": account["customer_id"], "return_url": config.app_url + "/?billing=portal", "locale": "fr-CA"})
+                    {"customer": account["customer_id"], "return_url": config.app_url + "/?billing=portal" + ('&pros=1' if account.get('purchased_offer') == 'professional' else ''), "locale": "fr-CA"})
     return _safe_url(session.get("url"), "billing.stripe.com")
 
 
@@ -216,7 +254,9 @@ def _save_subscription(connection, subscription, config):
             or str(subscription.get("metadata", {}).get("immoradar_user_id")) != str(account["user_id"])):
         raise BillingError("L’abonnement ne correspond pas à ce compte.")
     items = (subscription.get("items") or {}).get("data", [])
-    eligible = len(items) == 1 and _id(items[0].get("price")) == config.price_id and items[0].get("quantity") == 1
+    purchased_price = _id(items[0].get("price")) if len(items) == 1 else ""
+    professional = len(items) == 1 and _is_professional_price(items[0].get('price')) and subscription.get('metadata', {}).get('cenlio_offer') == 'professional'
+    eligible = len(items) == 1 and (purchased_price == config.price_id or professional) and bool(purchased_price) and items[0].get("quantity") == 1
     status = subscription.get("status", "unknown") if eligible else "ineligible"
     until = int(items[0].get("current_period_end") or subscription.get("current_period_end") or 0) if eligible else 0
     # Do not let an old canceled subscription overwrite a replacement.
@@ -227,6 +267,9 @@ def _save_subscription(connection, subscription, config):
             raise BillingError("Un autre abonnement est déjà associé au compte.")
     connection.execute("UPDATE billing_accounts SET subscription_id=?,status=?,access_until=?,cancel_at_period_end=?,updated_at=? WHERE user_id=?",
                        (subscription["id"], status, until, int(bool(subscription.get("cancel_at_period_end"))), int(time.time()), account["user_id"]))
+    connection.execute("UPDATE billing_accounts SET purchased_price_id=?,period_start=? WHERE user_id=?",
+                       (purchased_price or '', int(items[0].get('current_period_start') or subscription.get('current_period_start') or 0) if eligible else 0, account['user_id']))
+    connection.execute('UPDATE billing_accounts SET purchased_offer=? WHERE user_id=?', ('professional' if professional else 'premium', account['user_id']))
     if status in {"active", "trialing", "canceled", "incomplete_expired"}:
         connection.execute("DELETE FROM billing_checkouts WHERE user_id=?", (account["user_id"],))
     return True
@@ -315,7 +358,7 @@ def process_webhook(payload, signature, database_path, environment=None, client=
             # Retrieve current state, rather than trusting an out-of-order event.
             subscription = _call(client.v1.subscriptions.retrieve, subscription_id)
             _save_subscription(connection, subscription, config)
-        if (kind == "invoice.paid" and subscription_id and connection.execute(
+        if (kind == "invoice.paid" and subscription_id and subscription.get('metadata', {}).get('cenlio_offer') != 'professional' and connection.execute(
                 "SELECT 1 FROM creator_referrals r JOIN billing_accounts b ON b.user_id=r.user_id WHERE b.customer_id=?",
                 (_id(subscription.get("customer")),)).fetchone()):
             from services.creator_service import record_invoice
