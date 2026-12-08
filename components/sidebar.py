@@ -3,8 +3,9 @@
 import streamlit as st
 
 
-PRIMARY_PAGES = ["Accueil", "Dossiers professionnels", "Mon budget", "Comparer mes offres", "Mes questions", "Analyser", "Mes propriétés", "Marché", "Premium"]
-SECONDARY_PAGES = ["Espace professionnels", "Espace créateur", "Mon compte", "À propos", "Confidentialité", "Donner mon avis", "Démonstration"]
+PRIMARY_PAGES = ["Accueil", "Dossiers professionnels"]
+LEGACY_PAGES = ["Mon budget", "Comparer mes offres", "Mes questions", "Analyser", "Mes propriétés", "Marché", "Premium"]
+SECONDARY_PAGES = LEGACY_PAGES + ["Espace professionnels", "Espace créateur", "Mon compte", "À propos", "Confidentialité", "Donner mon avis", "Démonstration"]
 PAGE_ALIASES = {
     "Analyse immobilière": "Analyser",
     "Mes analyses": "Mes propriétés",
@@ -49,7 +50,11 @@ def show_sidebar() -> str:
     )
 
     st.sidebar.button("Équipes et devis", key="secondary_pros", width="stretch", on_click=_secondary, args=("Espace professionnels",))
-    st.sidebar.button("Gagner avec Cenlio", key="secondary_creators", width="stretch", on_click=_secondary, args=("Espace créateur",))
+    with st.sidebar.expander('Outils pour particuliers'):
+        for destination in LEGACY_PAGES:
+            label = {'Mes propriétés':'Mes analyses sauvegardées', 'Marché':'Comparer des villes', 'Premium':'Premium individuel — autres outils'}.get(destination,destination)
+            st.button(label, key='legacy_navigation_'+destination, width='stretch', on_click=_secondary, args=(destination,))
+        st.button("Programme créateurs — offre individuelle", key="secondary_creators", width="stretch", on_click=_secondary, args=("Espace créateur",))
     st.sidebar.divider()
     account_label = "Mon compte" if "current_user" in st.session_state else "Se connecter"
     account_hint = (
@@ -79,5 +84,5 @@ def show_sidebar() -> str:
     import os
     commercial = os.environ.get("IMMORADAR_BILLING_ENABLED") == "1"
     live = os.environ.get("IMMORADAR_BILLING_MODE") == "live"
-    st.sidebar.caption("Cenlio · Gratuit et Premium" if commercial and live else "Paiement en mode test" if commercial else "Bêta privée · Aucun paiement réel n’est activé.")
+    st.sidebar.caption("Cenlio Professionnel · 199 $ CA/mois" if commercial and live else "Paiement en mode test" if commercial else "Bêta privée · Aucun paiement réel n’est activé.")
     return st.session_state.get("main_navigation", "Accueil")

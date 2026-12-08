@@ -293,7 +293,7 @@ def create_portal(user_id, database_path, environment=None, client=None):
     return _safe_url(session.get("url"), "billing.stripe.com")
 
 
-def _save_subscription(connection, subscription, config):
+def _save_subscription(connection, subscription, config, client=None):
     """Validate both ownership and the purchased price before granting rights."""
     customer_id = _id(subscription.get("customer"))
     account = connection.execute("SELECT * FROM billing_accounts WHERE customer_id=?", (customer_id,)).fetchone()
@@ -309,6 +309,15 @@ def _save_subscription(connection, subscription, config):
     eligible = len(items) == 1 and (purchased_price == config.price_id or professional) and bool(purchased_price) and items[0].get("quantity") == 1
     status = subscription.get("status", "unknown") if eligible else "ineligible"
     until = int(items[0].get("current_period_end") or subscription.get("current_period_end") or 0) if eligible else 0
+    if professional and status == 'active':
+        invoice = subscription.get('latest_invoice') or {}
+        if isinstance(invoice, str):
+            invoice = _call(client.v1.invoices.retrieve, invoice) if client else {}
+        # A debit payment can leave a subscription active before funds settle.
+        # The latest invoice must be paid before professional access is granted.
+        if (invoice.get('status') != 'paid' or not _mode_matches(invoice, config)
+                or _id(invoice.get('customer')) != customer_id):
+            status, until = 'payment_pending', 0
     # Do not let an old canceled subscription overwrite a replacement.
     if account["subscription_id"] and account["subscription_id"] != subscription["id"]:
         if status in {"canceled", "incomplete_expired"}:
@@ -344,7 +353,7 @@ def confirm_checkout(user_id, session_id, database_path, environment=None, clien
     with closing(SQLiteRepository(database_path)._connect()) as connection, connection:
         connection.execute("BEGIN IMMEDIATE")
         subscription = _call(client.v1.subscriptions.retrieve, subscription_id)
-        _save_subscription(connection, subscription, config)
+        _save_subscription(connection, subscription, config, client)
     return effective_plan(user_id, "free", database_path, environment=environment) == "premium"
 
 
@@ -360,13 +369,13 @@ def refresh_subscription(user_id, database_path, environment=None, client=None):
         with closing(SQLiteRepository(database_path)._connect()) as connection, connection:
             connection.execute("BEGIN IMMEDIATE")
             subscription = _call(client.v1.subscriptions.retrieve, account["subscription_id"])
-            _save_subscription(connection, subscription, config)
+            _save_subscription(connection, subscription, config, client)
     else:
         subscriptions = _call(client.v1.subscriptions.list, {"customer": account["customer_id"], "status": "all", "limit": 100})
         for subscription in subscriptions.get("data", []):
             if subscription.get("status") not in {"canceled", "incomplete_expired"}:
                 with closing(SQLiteRepository(database_path)._connect()) as connection, connection:
-                    _save_subscription(connection, subscription, config)
+                    _save_subscription(connection, subscription, config, client)
                 break
     return effective_plan(user_id, "free", database_path, environment=environment) == "premium"
 
@@ -394,7 +403,7 @@ def process_webhook(payload, signature, database_path, environment=None, client=
                 subscription = _call(client.v1.subscriptions.retrieve, risk_subscription_id)
                 from services.creator_service import hold_subscription
                 hold_subscription(connection, risk_subscription_id, config.mode)
-                if _save_subscription(connection, subscription, config):
+                if _save_subscription(connection, subscription, config, client):
                     connection.execute("INSERT INTO billing_risk_reviews(event_id,subscription_id,reason,created_at) VALUES(?,?,?,?)",
                                        (event["id"], risk_subscription_id, kind, int(time.time())))
                     logging.getLogger("uvicorn.error").warning("Cenlio: billing risk review required in Administration.")
@@ -407,7 +416,7 @@ def process_webhook(payload, signature, database_path, environment=None, client=
         if subscription_id:
             # Retrieve current state, rather than trusting an out-of-order event.
             subscription = _call(client.v1.subscriptions.retrieve, subscription_id)
-            _save_subscription(connection, subscription, config)
+            _save_subscription(connection, subscription, config, client)
         if (kind == "invoice.paid" and subscription_id and subscription.get('metadata', {}).get('cenlio_offer') != 'professional' and connection.execute(
                 "SELECT 1 FROM creator_referrals r JOIN billing_accounts b ON b.user_id=r.user_id WHERE b.customer_id=?",
                 (_id(subscription.get("customer")),)).fetchone()):

@@ -127,10 +127,15 @@ class TransitionAccessTests(unittest.TestCase):
 
     def test_verified_subscription_maps_only_exact_pro_offer(self):
         price={'id':'price_pro','lookup_key':PRO_LOOKUP_KEY,'unit_amount':19900,'currency':'cad','recurring':{'interval':'month','interval_count':1}}
-        subscription={'id':'sub_pro','customer':'cus_pro','livemode':False,'status':'active','metadata':{'immoradar_user_id':'1','cenlio_offer':'professional'},'items':{'data':[{'price':price,'quantity':1,'current_period_start':self.now-20,'current_period_end':self.now+2000}]}}
+        subscription={'id':'sub_pro','customer':'cus_pro','livemode':False,'status':'active','metadata':{'immoradar_user_id':'1','cenlio_offer':'professional'},'latest_invoice':{'status':'paid','livemode':False,'customer':'cus_pro'},'items':{'data':[{'price':price,'quantity':1,'current_period_start':self.now-20,'current_period_end':self.now+2000}]}}
         with closing(SQLiteRepository(self.db)._connect()) as db,db:
             _save_subscription(db,subscription,billing_config(ENV))
         self.assertEqual(service.allowance(1,self.db),5)
+        subscription['latest_invoice']['status']='open'
+        with closing(SQLiteRepository(self.db)._connect()) as db,db:
+            _save_subscription(db,subscription,billing_config(ENV))
+        with self.assertRaises(PermissionError):service.allowance(1,self.db)
+        subscription['latest_invoice']['status']='paid'
         price['unit_amount']=1499
         with closing(SQLiteRepository(self.db)._connect()) as db,db:
             _save_subscription(db,subscription,billing_config(ENV))
@@ -167,7 +172,7 @@ class TransitionAccessTests(unittest.TestCase):
 
     def test_webhooks_verify_pro_subscription_and_revoke_expired_rights(self):
         price={'id':'price_pro','lookup_key':PRO_LOOKUP_KEY,'unit_amount':19900,'currency':'cad','recurring':{'interval':'month','interval_count':1}}
-        subscription={'id':'sub_pro','customer':'cus_pro','livemode':False,'status':'active','metadata':{'immoradar_user_id':'1','cenlio_offer':'professional'},'items':{'data':[{'price':price,'quantity':1,'current_period_start':self.now-20,'current_period_end':self.now+2000}]}}
+        subscription={'id':'sub_pro','customer':'cus_pro','livemode':False,'status':'active','metadata':{'immoradar_user_id':'1','cenlio_offer':'professional'},'latest_invoice':{'status':'paid','livemode':False,'customer':'cus_pro'},'items':{'data':[{'price':price,'quantity':1,'current_period_start':self.now-20,'current_period_end':self.now+2000}]}}
         client=SimpleNamespace(v1=SimpleNamespace(subscriptions=SimpleNamespace(retrieve=Mock(return_value=subscription))))
         payload,signature=signed_payload('invoice.paid',{'id':'in_pro','subscription':'sub_pro'},event_id='evt_pro_paid')
         self.assertEqual(process_webhook(payload,signature,self.db,ENV,client),'processed')
