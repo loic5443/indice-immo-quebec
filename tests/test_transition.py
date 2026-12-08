@@ -14,7 +14,7 @@ from data.database import initialize_database, create_user
 from repositories.sqlite_repository import SQLiteRepository
 from services import transition_service as service
 from services.transition_report import report_pdf
-from services.billing_service import _save_subscription, billing_config, PRO_LOOKUP_KEY, create_checkout, BillingError, process_webhook
+from services.billing_service import _save_subscription, billing_config, PRO_LOOKUP_KEY, create_checkout, BillingError, process_webhook, professional_price
 from tests.test_billing_service import ENV, signed_payload
 
 
@@ -138,17 +138,32 @@ class TransitionAccessTests(unittest.TestCase):
 
     def test_professional_checkout_uses_exact_price_and_no_affiliate(self):
         price={'id':'price_pro','lookup_key':PRO_LOOKUP_KEY,'unit_amount':19900,'currency':'cad','recurring':{'interval':'month','interval_count':1},'active':True,'livemode':False,'type':'recurring'}
-        sessions=SimpleNamespace(create=Mock(return_value={'id':'cs_pro','url':'https://checkout.stripe.com/pro'}))
+        with closing(SQLiteRepository(self.db)._connect()) as db,db:
+            db.execute("INSERT INTO professional_prices VALUES('price_pro','test',?)",(self.now,))
+        sessions=SimpleNamespace(create=Mock(return_value={'id':'cs_pro','url':'https://checkout.stripe.com/pro','line_items':{'data':[{'quantity':1,'price':price}]}}))
         client=SimpleNamespace(v1=SimpleNamespace(prices=SimpleNamespace(list=Mock(return_value={'data':[price]}),retrieve=Mock(return_value=price)),customers=SimpleNamespace(create=Mock(return_value={'id':'cus_2'})),subscriptions=SimpleNamespace(list=Mock(return_value={'data':[],'has_more':False})),checkout=SimpleNamespace(sessions=sessions)))
         url=create_checkout(2,self.db,ENV,client,offer='professional')
         payload=sessions.create.call_args.args[0]
         self.assertIn('checkout.stripe.com',url)
-        self.assertEqual(payload['line_items'],[{'price':'price_pro','quantity':1}])
+        self.assertEqual(payload['line_items'][0]['price_data']['unit_amount'],19900)
+        self.assertEqual(payload['line_items'][0]['price_data']['recurring'],{'interval':'month'})
         self.assertEqual(payload['metadata'],{'cenlio_offer':'professional'})
         self.assertNotIn('payment_method_types',payload)
         self.assertIn('pros=1',payload['success_url'])
         price['unit_amount']=100
         with self.assertRaises(BillingError):create_checkout(2,self.db,ENV,client,offer='professional')
+
+    def test_catalog_preflight_expires_unpaid_session_and_cleans_customer(self):
+        price={'id':'price_inline','unit_amount':19900,'currency':'cad','recurring':{'interval':'month','interval_count':1},'active':False,'livemode':False}
+        customer=SimpleNamespace(create=Mock(return_value={'id':'cus_probe'}),delete=Mock(return_value={}))
+        sessions=SimpleNamespace(create=Mock(return_value={'id':'cs_probe','line_items':{'data':[{'price':price,'quantity':1}]}}),expire=Mock(return_value={}))
+        client=SimpleNamespace(v1=SimpleNamespace(customers=customer,checkout=SimpleNamespace(sessions=sessions),prices=SimpleNamespace(retrieve=Mock(return_value=price))))
+        result=professional_price(billing_config(ENV),client,self.db)
+        self.assertEqual(result['id'],'price_inline')
+        sessions.expire.assert_called_once_with('cs_probe')
+        customer.delete.assert_called_once_with('cus_probe')
+        professional_price(billing_config(ENV),client,self.db)
+        sessions.create.assert_called_once()
 
     def test_webhooks_verify_pro_subscription_and_revoke_expired_rights(self):
         price={'id':'price_pro','lookup_key':PRO_LOOKUP_KEY,'unit_amount':19900,'currency':'cad','recurring':{'interval':'month','interval_count':1}}
