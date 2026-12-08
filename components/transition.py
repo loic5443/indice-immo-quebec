@@ -40,7 +40,7 @@ def _results(raw, label, version=1, demo=False):
         st.warning('Après le déménagement, les dépenses saisies dépassent le revenu net du ménage. Revoyez le budget avec votre client.')
     if result['net_sale'] < 0:
         st.warning('Le prix de vente saisi ne couvre pas le remboursement et les frais de vente. Un apport d’argent est à prévoir pour fermer la vente.')
-    st.caption(f"{result['overlap_days']} jours entre l’achat et la vente · intérêts du prêt-relais : {cad(result['bridge_interest'])} · réserve pour l’ancienne maison : {cad(result['overlap_cost'])}.")
+    st.caption(f"{result['overlap_days']} jours entre l’achat et la vente · intérêts du prêt-relais : {cad(result['bridge_interest'])} · réserve pour l’ancienne maison : {cad(result['overlap_cost'])}.".replace('$', r'\$'))
     st.subheader('Quand l’argent entre et sort')
     st.dataframe([{'Date': r['date'], 'Mouvement': r['label'], 'Montant': cad(r['amount']), 'Argent disponible': cad(r['balance'])} for r in result['events']], hide_index=True, width='stretch')
     st.subheader('Et si la vente prend plus de temps?')
@@ -113,7 +113,8 @@ def show_transition():
             hourly = st.number_input('Valeur que vous accordez à une heure de travail ($ CA)',min_value=0.,max_value=10000.,value=None,key='roi_hourly')
             if manual is not None and cenlio is not None and hourly is not None:
                 hours = (manual-cenlio)*5/60
-                st.write(f'Votre hypothèse pour cinq dossiers : {hours:.1f} heures libérées, soit {cad(hours*hourly)} de temps valorisé, pour un abonnement de 199 $ CA avant taxes.')
+                hours_label = f'{hours:.1f}'.replace('.', ',')
+                st.write(f'Votre hypothèse pour cinq dossiers : {hours_label} heures libérées, soit {cad(hours*hourly)} de temps valorisé, pour un abonnement de 199 $ CA avant taxes.'.replace('$', r'\$'))
                 st.caption('Le temps valorisé n’est pas une économie d’argent ni un revenu garanti. Mesurez le travail complet sur un dossier réel.')
         st.caption('Pas d’import automatique de documents, de connexion prêteur, de validation des chiffres ni de collaboration client en ligne. Le professionnel saisit et vérifie les données. Aucun nombre d’heures économisées n’est garanti.')
         _billing(user)
