@@ -343,3 +343,16 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
     .section-space { height: 1.6rem; }
     [data-testid="stMarkdownContainer"] th, [data-testid="stMarkdownContainer"] td { padding: .45rem; font-size: .85rem; }
 }
+
+/* Keep every amount and source readable, including on phones. */
+.cenlio-readable-table { margin: .75rem 0 1.5rem; width: 100%; }
+.cenlio-readable-table table { border-collapse: collapse; width: 100%; table-layout: auto; color: #172033; background: #fff; }
+.cenlio-readable-table th, .cenlio-readable-table td { padding: .75rem; text-align: left; vertical-align: top; white-space: normal; overflow-wrap: anywhere; border-bottom: 1px solid #cbd5e1; }
+.cenlio-readable-table th { background: #eaf1ff; color: #172033; }
+@media (max-width: 700px) {
+    .cenlio-readable-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .cenlio-readable-table table, .cenlio-readable-table tbody, .cenlio-readable-table tr, .cenlio-readable-table td { display: block; width: 100%; box-sizing: border-box; }
+    .cenlio-readable-table tr { border: 1px solid #cbd5e1; border-radius: 10px; margin-bottom: .8rem; overflow: hidden; }
+    .cenlio-readable-table td { border: 0; padding: .55rem .8rem; }
+    .cenlio-readable-table td::before { content: attr(data-label); display: block; font-size: .8rem; font-weight: 600; color: #536174; margin-bottom: .15rem; }
+}

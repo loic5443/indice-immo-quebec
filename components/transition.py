@@ -10,6 +10,7 @@ from services import transition_service as service
 from services.billing_service import BillingError, billing_account, create_checkout, create_portal, refresh_subscription
 from services.transition_report import CHECKS, METHOD, cad, report_pdf
 from components.billing import handle_billing_return
+from components.readable_table import readable_table
 
 
 def _open_account(signup=False):
@@ -42,14 +43,14 @@ def _results(raw, label, version=1, demo=False):
         st.warning('Le prix de vente saisi ne couvre pas le remboursement et les frais de vente. Un apport d’argent est à prévoir pour fermer la vente.')
     st.caption(f"{result['overlap_days']} jours entre l’achat et la vente · intérêts du prêt-relais : {cad(result['bridge_interest'])} · réserve pour l’ancienne maison : {cad(result['overlap_cost'])}.".replace('$', r'\$'))
     st.subheader('Quand l’argent entre et sort')
-    st.dataframe([{'Date': r['date'], 'Mouvement': r['label'], 'Montant': cad(r['amount']), 'Argent disponible': cad(r['balance'])} for r in result['events']], hide_index=True, width='stretch')
+    readable_table([{'Date': r['date'], 'Mouvement': r['label'], 'Montant': cad(r['amount']), 'Argent disponible': cad(r['balance'])} for r in result['events']])
     st.subheader('Et si la vente prend plus de temps?')
-    st.dataframe([{'Scénario': title, 'Argent supplémentaire à prévoir': cad(row.get('gap')), 'Argent après les transactions': cad(row.get('ending_cash'))} for title, row in scenarios(raw)], hide_index=True, width='stretch')
+    readable_table([{'Scénario': title, 'Argent supplémentaire à prévoir': cad(row.get('gap')), 'Argent après les transactions': cad(row.get('ending_cash'))} for title, row in scenarios(raw)])
     st.subheader('Les confirmations à obtenir')
     for line in CHECKS:
         st.write('• '+line)
     with st.expander('Voir les hypothèses, les sources et la méthode'):
-        st.dataframe([{'Chiffre': label, 'Valeur': str(raw[key].get('value', '')), 'Statut': STATUSES[raw[key]['status']], 'Source': raw[key].get('source', '')} for key,label in {**FIELDS,'start_date':'Date de départ','deposit_date':'Versement de l’acompte','purchase_date':'Paiement de l’achat','sale_date':'Fonds de vente disponibles'}.items()], hide_index=True, width='stretch')
+        readable_table([{'Chiffre': label, 'Valeur': str(raw[key].get('value', '')), 'Statut': STATUSES[raw[key]['status']], 'Source': raw[key].get('source', '')} for key,label in {**FIELDS,'start_date':'Date de départ','deposit_date':'Versement de l’acompte','purchase_date':'Paiement de l’achat','sale_date':'Fonds de vente disponibles'}.items()])
         st.write(METHOD)
     st.download_button('Télécharger le rapport client PDF' if not demo else 'Voir le rapport exemple PDF', report_pdf(label, raw, version, demo), file_name='Cenlio-dossier-exemple.pdf' if demo else 'Cenlio-dossier.pdf', mime='application/pdf', key=f'transition_pdf_{demo}_{version}')
     st.caption('Partagez le PDF avec les personnes autorisées. Aucun dossier n’est publié automatiquement. Le client ne dispose pas d’un accès partagé en ligne à ce stade.')
@@ -100,7 +101,7 @@ def show_transition():
     demo_tab, work_tab, offer_tab = st.tabs(['Exemple', 'Mes dossiers', '199 $/mois'])
     with demo_tab:
         st.info('Exemple entièrement fictif, sans compte. La prochaine maison est achetée avant que l’argent de la vente soit disponible.')
-        with st.expander('Voir comment les documents peuvent remplir le dossier'):
+        with st.expander('Voir comment les documents peuvent remplir le dossier', expanded=True):
             st.write('Cet essai lit trois petits PDF fictifs : hypothèque, projet et budget. Aucun renseignement réel et aucun compte nécessaires.')
             from services.document_examples import demo_zip
             st.download_button('Télécharger les trois documents fictifs',demo_zip(),file_name='Cenlio-documents-fictifs.zip',mime='application/zip',key='document_demo_files')
@@ -113,7 +114,7 @@ def show_transition():
                 imported,prepared=st.session_state['document_demo_result']
                 from services.document_import import LABELS,DATE_LABELS
                 st.write(f"{len({c['field'] for c in imported['candidates']})} renseignements repérés en {imported['seconds']:.2f} s de lecture. Exemple fictif simple; le dépôt, la vérification et les documents réels peuvent prendre plus de temps.")
-                st.dataframe([{'Renseignement':LABELS.get(key,key),'Valeur':'À compléter' if value.get('value') is None else str(value['value']) if key in DATE_LABELS else (f"{value['value']:g} %" if key=='bridge_rate' else cad(value['value'])),'Source':value.get('source','')} for key,value in prepared.items() if key not in {'start_date','_document_import'}],hide_index=True,width='stretch')
+                readable_table([{'Renseignement':LABELS.get(key,key),'Valeur':'À compléter' if value.get('value') is None else str(value['value']) if key in DATE_LABELS else (f"{value['value']:g} %" if key=='bridge_rate' else cad(value['value'])),'Source':value.get('source','')} for key,value in prepared.items() if key not in {'start_date','_document_import'}])
         demo_raw=st.session_state.get('document_demo_result',(None,example()))[1]
         _results(demo_raw, 'Exemple fictif — une famille change de maison', demo=True)
     with offer_tab:

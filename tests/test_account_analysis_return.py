@@ -10,6 +10,18 @@ from services.onboarding_service import complete, progress
 
 
 class AccountAnalysisReturnTests(unittest.TestCase):
+    def test_professional_login_preserves_offer_context(self):
+        with tempfile.TemporaryDirectory() as temp:
+            db = Path(temp) / 'professional.sqlite'
+            initialize_database(db)
+            app = self._premium_return_app(db)
+            app.session_state['return_to_tool_after_auth'] = 'Dossiers professionnels'
+            app.run()
+            self.assertFalse(app.exception)
+            text = ' '.join(value.value for value in app.markdown)
+            self.assertIn('compte professionnel', text)
+            self.assertNotIn('Un premier résultat est offert par outil', text)
+
     def _premium_return_app(self, database_path):
         return AppTest.from_string(f'''
 from pathlib import Path
