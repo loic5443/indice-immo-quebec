@@ -113,7 +113,7 @@ def show_transition():
                 imported,prepared=st.session_state['document_demo_result']
                 from services.document_import import LABELS,DATE_LABELS
                 st.write(f"{len({c['field'] for c in imported['candidates']})} renseignements repérés en {imported['seconds']:.2f} s de lecture. Exemple fictif simple; le dépôt, la vérification et les documents réels peuvent prendre plus de temps.")
-                st.dataframe([{'Renseignement':LABELS.get(key,key),'Valeur':str(value['value']) if key in DATE_LABELS else (f"{value['value']:g} %" if key=='bridge_rate' else cad(value['value'])),'Source':value.get('source','')} for key,value in prepared.items() if key not in {'start_date','_document_import'}],hide_index=True,width='stretch')
+                st.dataframe([{'Renseignement':LABELS.get(key,key),'Valeur':'À compléter' if value.get('value') is None else str(value['value']) if key in DATE_LABELS else (f"{value['value']:g} %" if key=='bridge_rate' else cad(value['value'])),'Source':value.get('source','')} for key,value in prepared.items() if key not in {'start_date','_document_import'}],hide_index=True,width='stretch')
         demo_raw=st.session_state.get('document_demo_result',(None,example()))[1]
         _results(demo_raw, 'Exemple fictif — une famille change de maison', demo=True)
     with offer_tab:
