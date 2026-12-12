@@ -7,6 +7,9 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt \
     && useradd --uid 10001 --create-home app \
     && mkdir -p /app/var && chown app:app /app/var
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends poppler-utils tesseract-ocr tesseract-ocr-fra tesseract-ocr-eng \
+    && rm -rf /var/lib/apt/lists/*
 COPY --from=proxy /usr/bin/caddy /usr/bin/caddy
 # Render does not grant NET_BIND_SERVICE. Our proxy uses unprivileged PORT,
 # so strip the upstream file capability before executing it as the app user.

@@ -100,7 +100,21 @@ def show_transition():
     demo_tab, work_tab, offer_tab = st.tabs(['Exemple', 'Mes dossiers', '199 $/mois'])
     with demo_tab:
         st.info('Exemple entièrement fictif, sans compte. La prochaine maison est achetée avant que l’argent de la vente soit disponible.')
-        _results(example(), 'Exemple fictif — une famille change de maison', demo=True)
+        with st.expander('Voir comment les documents peuvent remplir le dossier'):
+            st.write('Cet essai lit trois petits PDF fictifs : hypothèque, projet et budget. Aucun renseignement réel et aucun compte nécessaires.')
+            from services.document_examples import demo_zip
+            st.download_button('Télécharger les trois documents fictifs',demo_zip(),file_name='Cenlio-documents-fictifs.zip',mime='application/zip',key='document_demo_files')
+            if st.button('Préparer le dossier à partir de ces documents fictifs',key='document_demo_start'):
+                from services.document_examples import document_demo
+                with st.spinner('Lecture des documents fictifs…'):
+                    imported,prepared=document_demo()
+                st.session_state['document_demo_result']=(imported,prepared)
+            if 'document_demo_result' in st.session_state:
+                imported,prepared=st.session_state['document_demo_result']
+                st.write(f"{len({c['field'] for c in imported['candidates']})} renseignements repérés en {imported['seconds']:.2f} s de lecture. Exemple fictif simple; le dépôt, la vérification et les documents réels peuvent prendre plus de temps.")
+                st.dataframe([{'Renseignement':key,'Valeur':str(value['value']),'Source':value.get('source','')} for key,value in prepared.items() if key not in {'start_date','_document_import'}],hide_index=True,width='stretch')
+        demo_raw=st.session_state.get('document_demo_result',(None,example()))[1]
+        _results(demo_raw, 'Exemple fictif — une famille change de maison', demo=True)
     with offer_tab:
         st.subheader('Cenlio Professionnel · 199 $ CA/mois')
         st.write('Un utilisateur. Cinq nouveaux dossiers par période mensuelle de facturation. Les dossiers non utilisés ne sont pas reportés. Mises à jour et scénarios inclus sur vos dossiers existants tant que l’abonnement est actif.')
@@ -116,7 +130,7 @@ def show_transition():
                 hours_label = f'{hours:.1f}'.replace('.', ',')
                 st.write(f'Votre hypothèse pour cinq dossiers : {hours_label} heures libérées, soit {cad(hours*hourly)} de temps valorisé, pour un abonnement de 199 $ CA avant taxes.'.replace('$', r'\$'))
                 st.caption('Le temps valorisé n’est pas une économie d’argent ni un revenu garanti. Mesurez le travail complet sur un dossier réel.')
-        st.caption('Pas d’import automatique de documents, de connexion prêteur, de validation des chiffres ni de collaboration client en ligne. Le professionnel saisit et vérifie les données. Aucun nombre d’heures économisées n’est garanti.')
+        st.caption('Lecture des documents et propositions de remplissage avec sources, à vérifier par le professionnel. Certains formats et renseignements ne sont pas reconnus. Pas de connexion prêteur, de validation indépendante des chiffres ni de collaboration client en ligne. Aucun nombre d’heures économisées n’est garanti.')
         _billing(user)
         st.link_button('Parler à Cenlio pour une équipe ou une démonstration', 'mailto:contactcenlio@gmail.com?subject=D%C3%A9monstration%20Cenlio%20Professionnel')
     with work_tab:
@@ -157,43 +171,58 @@ def show_transition():
         if not can_edit:
             st.write('Consultez l’onglet « L’offre à 199 $/mois » pour choisir ou gérer votre abonnement.')
             return
-        st.subheader('Mettre à jour les chiffres' if row else 'Préparer un nouveau dossier')
-        st.write('Utilisez un repère interne, sans nom complet ni numéro de compte de votre client. Chaque montant est en dollars CA. Un chiffre manquant reste manquant; zéro signifie réellement aucun montant.')
-        editor = f'{user["id"]}_{selected}_{row["version"] if row else 0}'
-        timer_key = 'transition_start_'+editor
-        if st.button('Démarrer ou reprendre une mesure de temps', key='transition_timer_'+editor):
-            st.session_state[timer_key] = time.monotonic()
+        from components.document_import import document_importer,initial_inputs
+        base_editor=f'{user["id"]}_{selected}_{row["version"] if row else 0}'
+        timer_key = 'transition_start_'+base_editor
+        with st.expander('Mesurer mon temps de préparation (facultatif)'):
+            if st.button('Démarrer ou reprendre une mesure de temps', key='transition_timer_'+base_editor):
+                st.session_state[timer_key] = time.monotonic()
+            st.caption('Démarrez avant le dépôt pour mesurer la préparation jusqu’à l’enregistrement, pauses comprises. Cliquer de nouveau recommence la mesure.')
         started = st.session_state.get(timer_key)
-        if started is not None:
-            st.caption('Mesure en cours jusqu’au prochain enregistrement, pauses comprises. Cliquer de nouveau recommence la mesure.')
-        raw = row['inputs'] if row else {key:{'value':None,'status':'missing','source':''} for key in FIELDS}
+        raw,generation=document_importer(user,DATABASE_PATH,base_editor,initial_inputs(row))
+        st.subheader('3. Complétez ce qui manque et préparez le rapport')
+        st.write('Utilisez un repère interne, sans nom complet ni numéro de compte de votre client. Chaque montant est en dollars CA. Un chiffre manquant reste manquant; zéro signifie réellement aucun montant.')
+        editor = base_editor+'_import_'+generation
+        show_all = st.checkbox('Afficher aussi les chiffres déjà remplis pour les modifier',value=False,key='transition_all_'+editor) if '_document_import' in raw else True
+        editable_fields=[key for key in FIELDS if show_all or raw[key]['status']=='missing']
+        if not editable_fields:
+            st.success('Tous les montants sont remplis. Vérifiez les dates du projet ci-dessous, puis préparez le rapport.')
         with st.form('transition_form_'+editor):
             label = st.text_input('Repère du dossier', value=row['label'] if row else '', max_chars=100)
-            values = st.data_editor([{'Champ':title,'Montant': None if raw[key]['status']=='missing' else float(raw[key]['value']), 'Statut':STATUSES[raw[key]['status']], 'Source et date du chiffre':raw[key].get('source','')} for key,title in FIELDS.items()], hide_index=True, width='stretch', disabled=['Champ'], num_rows='fixed', column_config={'Montant':st.column_config.NumberColumn(min_value=0,format='%.2f'), 'Statut':st.column_config.SelectboxColumn(options=list(STATUSES.values()), required=True), 'Source et date du chiffre':st.column_config.TextColumn(max_chars=240)}, key='transition_values_'+editor)
+            values = st.data_editor([{'Champ':FIELDS[key],'Montant': None if raw[key]['status']=='missing' else float(raw[key]['value']), 'Statut':STATUSES[raw[key]['status']], 'Source et date du chiffre':raw[key].get('source','')} for key in editable_fields], hide_index=True, width='stretch', disabled=['Champ'], num_rows='fixed', column_config={'Montant':st.column_config.NumberColumn(min_value=0,format='%.2f'), 'Statut':st.column_config.SelectboxColumn(options=list(STATUSES.values()), required=True), 'Source et date du chiffre':st.column_config.TextColumn(max_chars=240)}, key='transition_values_'+editor) if editable_fields else []
             dates = {}
-            for key,title,offset in [('start_date','Départ du calendrier',0),('deposit_date','Date de versement de l’acompte (même si nul)',15),('purchase_date','Date de paiement de l’achat',30),('sale_date','Date où les fonds de vente seront disponibles',60)]:
-                item = raw.get(key, {})
-                cols = st.columns(3)
-                with cols[0]:
-                    value = st.date_input(title, value=date.fromisoformat(item['value']) if item else date.today()+timedelta(days=offset), key=editor+key)
-                with cols[1]:
-                    status = st.selectbox('Statut — '+title, ['estimated','confirmed'], format_func=STATUSES.get, index=1 if item.get('status')=='confirmed' else 0, key=editor+key+'status')
-                with cols[2]:
-                    source = st.text_input('Source — '+title, value=item.get('source',''), max_chars=240, key=editor+key+'source')
-                dates[key] = {'value':value.isoformat(),'status':status,'source':source}
+            if '_document_import' in raw:
+                st.caption(f"Calendrier à vérifier : départ {raw['start_date']['value']} · acompte {raw['deposit_date']['value']} · achat {raw['purchase_date']['value']} · fonds de vente disponibles {raw['sale_date']['value']}.")
+            with st.expander('Vérifier ou modifier les dates du projet',expanded='_document_import' not in raw):
+                for key,title,offset in [('start_date','Départ du calendrier',0),('deposit_date','Date de versement de l’acompte (même si nul)',15),('purchase_date','Date de paiement de l’achat',30),('sale_date','Date où les fonds de vente seront disponibles',60)]:
+                    item = raw.get(key, {})
+                    cols = st.columns(3)
+                    with cols[0]:
+                        value = st.date_input(title, value=date.fromisoformat(item['value']) if item else date.today()+timedelta(days=offset), key=editor+key)
+                    with cols[1]:
+                        status = st.selectbox('Statut — '+title, ['estimated','confirmed'], format_func=STATUSES.get, index=1 if item.get('status')=='confirmed' else 0, key=editor+key+'status')
+                    with cols[2]:
+                        source = st.text_input('Source — '+title, value=item.get('source',''), max_chars=240, key=editor+key+'source')
+                    dates[key] = {'value':value.isoformat(),'status':status,'source':source}
             baseline = st.number_input('Combien de minutes ce dossier vous prend-il habituellement? (facultatif)', min_value=1, max_value=10080, value=row['baseline_minutes'] if row else None, step=1)
-            consent = st.checkbox('Je suis autorisé à traiter ces renseignements dans Cenlio et j’ai vérifié les hypothèses. Le rapport sera partagé uniquement avec les personnes autorisées.')
+            if '_document_import' in raw:
+                st.caption('En préparant le rapport, vous confirmez les chiffres et dates ci-dessus, votre autorisation de traiter ces renseignements et le partage limité aux personnes autorisées.')
+                consent = True
+            else:
+                consent = st.checkbox('Je suis autorisé à traiter ces renseignements dans Cenlio et j’ai vérifié les hypothèses. Le rapport sera partagé uniquement avec les personnes autorisées.')
             submitted = st.form_submit_button('Enregistrer et préparer le rapport', type='primary')
         if submitted:
             try:
                 if not consent:
                     raise ValueError('Confirmez votre autorisation et la vérification des hypothèses.')
                 reverse = {v:k for k,v in STATUSES.items()}
-                inputs = {key:{'value':entry['Montant'], 'status':reverse[entry['Statut']], 'source':entry['Source et date du chiffre'] or ''} for key,entry in zip(FIELDS,values)}
+                inputs = {key:dict(raw[key]) for key in FIELDS}
+                inputs.update({key:{'value':entry['Montant'], 'status':reverse[entry['Statut']], 'source':entry['Source et date du chiffre'] or ''} for key,entry in zip(editable_fields,values)})
                 inputs.update(dates)
+                if '_document_import' in raw:inputs['_document_import']=raw['_document_import']
                 saved_id = service.save(user['id'],DATABASE_PATH,label,inputs,selected or None,baseline,min(604800,max(1,int(time.monotonic()-started))) if started is not None else 0,row['version'] if row else None)
                 st.session_state[pending_key] = saved_id
-                st.session_state.pop('transition_start_'+editor,None)
+                st.session_state.pop(timer_key,None)
                 st.success('Dossier enregistré. Ouvrez-le dans la liste pour consulter et télécharger son rapport.')
                 st.rerun()
             except (ValueError,PermissionError) as error:

@@ -16,7 +16,7 @@
 
 :{$PORT:10000} {
 	encode zstd gzip
-	@deployment path /_deployment/ready /_deployment/pro-offer
+	@deployment path /_deployment/ready /_deployment/pro-offer /_deployment/document-import
 	handle @deployment {
 		reverse_proxy 127.0.0.1:8000
 	}

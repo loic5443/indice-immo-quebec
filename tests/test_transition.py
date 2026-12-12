@@ -198,7 +198,7 @@ class TransitionAccessTests(unittest.TestCase):
         app.selectbox(key='transition_selected_1').set_value(identifier).run(timeout=30)
         self.assertEqual(list(app.exception),[])
         next(value for value in app.text_input if value.label=='Repère du dossier').set_value('Dossier mis à jour')
-        next(value for value in app.checkbox if value.label.startswith('Je suis autorisé')).set_value(True)
+        next(value for value in app.checkbox if value.label.startswith('Je suis autorisé à traiter ces renseignements')).set_value(True)
         next(value for value in app.button if value.label=='Enregistrer et préparer le rapport').click().run(timeout=30)
         self.assertEqual(list(app.exception),[])
         saved=service.dossiers(1,self.db)[0]

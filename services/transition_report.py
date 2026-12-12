@@ -44,6 +44,9 @@ def report_pdf(label, inputs, version=1, is_demo=False):
     story = [p('CENLIO — Vendre pour acheter', 'Title'), p(label, 'Heading2'),
              p(('EXEMPLE FICTIF · ' if is_demo else 'Dossier privé · ') + f'Version {version} · '+datetime.now(ZoneInfo('America/Toronto')).strftime('%Y-%m-%d %H:%M %Z'), 'SmallCenlio'),
              p('Ce document compare des hypothèses. « Confirmé » signifie déclaré confirmé par le professionnel, sans vérification indépendante par Cenlio.', 'SmallCenlio')]
+    if '_document_import' in inputs:
+        info=inputs['_document_import']
+        story.append(p(f"Préparation avec lecture de documents : {info.get('accepted_fields',0)} champ(s) repris après sélection par le professionnel. Sources dans ce rapport. Le temps de lecture exclut le dépôt et la vérification; la reconnaissance d’image peut comporter des erreurs.", 'SmallCenlio'))
     if result['incomplete']:
         story += [p('Dossier incomplet — aucun résultat financier', 'Heading2'), p(', '.join(FIELDS[key] for key in result['missing']))]
     else:

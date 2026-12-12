@@ -43,6 +43,16 @@ def professional_offer_status():
             'amount_cents': 19900, 'currency': 'cad', 'interval': 'month', 'new_dossiers': 5}
 
 
+@app.get('/_deployment/document-import')
+async def document_import_status():
+    # Fixed fictional fixtures only. No user files or values are exposed here.
+    from services.document_examples import import_readiness
+    try:
+        return await run_in_threadpool(import_readiness)
+    except Exception:
+        return JSONResponse({'text_pdf':False,'ocr_verified':False},status_code=503)
+
+
 @app.post("/stripe/webhook")
 async def webhook(request: Request):
     # Bound body buffering even when Content-Length is omitted.
