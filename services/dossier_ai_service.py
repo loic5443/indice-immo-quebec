@@ -1,0 +1,111 @@
+"""Explicitly enabled pilot, hard processing timeout and transactional cost guard."""
+import base64
+from contextlib import closing
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from repositories.sqlite_repository import SQLiteRepository
+from services.dossier_ai import PROFILES, DossierAIError, configured
+
+CONSENT_VERSION = 'document-ai-2026-12-12-v1'
+LOCK = threading.BoundedSemaphore(1)
+
+
+def pilot_allowed(actor, path, env=None):
+    env = os.environ if env is None else env
+    if type(actor) is not int:
+        return False
+    with closing(SQLiteRepository(path)._connect()) as db:
+        user = db.execute('SELECT role FROM users WHERE id=?', (actor,)).fetchone()
+    if not user:
+        return False
+    allowed = {int(v.strip()) for v in env.get('CENLIO_DOCUMENT_AI_PILOT_USERS', '').split(',') if v.strip().isdigit()}
+    return user['role'] == 'admin' or actor in allowed
+
+
+def prepare(actor, path, profile, documents, consent=False, env=None, runner=None):
+    env = os.environ if env is None else env
+    if not pilot_allowed(actor, path, env):
+        raise PermissionError('Ce pilote est réservé aux comptes autorisés par Cenlio.')
+    if not configured(env):
+        raise DossierAIError('Le service IA n’est pas encore activé par Cenlio.')
+    if consent is not True:
+        raise DossierAIError('Autorisez explicitement la lecture et l’envoi du texte à OpenAI avant de continuer.')
+    if profile not in PROFILES:
+        raise DossierAIError('Type de dossier non pris en charge.')
+    if not isinstance(documents, list) or not 1 <= len(documents) <= 3:
+        raise DossierAIError('Le parcours rapide accepte de un à trois documents.')
+    total = 0
+    for doc in documents:
+        if not isinstance(doc, dict) or not isinstance(doc.get('name'), str) or not isinstance(doc.get('content'), bytes):
+            raise DossierAIError('Document invalide.')
+        if Path(doc['name']).suffix.lower() not in {'.pdf', '.txt', '.docx', '.png', '.jpg', '.jpeg'} or not 0 < len(doc['content']) <= 4*1024*1024:
+            raise DossierAIError('PDF, texte, DOCX ou PNG/JPG uniquement, maximum 4 Mo par document.')
+        total += len(doc['content'])
+    if total > 8*1024*1024:
+        raise DossierAIError('Maximum 8 Mo par préparation.')
+    if not LOCK.acquire(blocking=False):
+        raise DossierAIError('Une préparation est en cours. Réessayez dans un instant.')
+    attempt = None
+    started = time.monotonic()
+    try:
+        now = int(time.time())
+        today = now - now % 86400
+        with closing(SQLiteRepository(path)._connect()) as db, db:
+            db.execute('BEGIN IMMEDIATE')
+            count = db.execute('SELECT COUNT(*) FROM document_ai_attempts WHERE user_id=? AND started_at>=?', (actor, today)).fetchone()[0]
+            global_count = db.execute('SELECT COUNT(*) FROM document_ai_attempts WHERE started_at>=?', (today,)).fetchone()[0]
+            # All attempts count, including failures; no unlimited paid retries.
+            if count >= 3 or global_count >= 10:
+                raise DossierAIError('La limite quotidienne du pilote est atteinte : trois essais par compte et dix au total (jour UTC).')
+            attempt = db.execute('INSERT INTO document_ai_attempts(user_id,profile,started_at,consent_version) VALUES(?,?,?,?)', (actor, profile, now, CONSENT_VERSION)).lastrowid
+        with tempfile.TemporaryDirectory(prefix='cenlio-ai-') as folder:
+            manifest = {'profile': profile, 'documents': []}
+            for index, doc in enumerate(documents):
+                suffix = Path(doc['name']).suffix.lower()
+                target = Path(folder)/f'document-{index}{suffix}'
+                target.write_bytes(doc['content'])
+                safe_name = re.sub(r'[\x00-\x1f]', '', re.split(r'[/\\]', doc['name'])[-1])[:80]
+                manifest['documents'].append({'path': str(target), 'name': safe_name})
+            source = Path(folder)/'manifest.json'
+            source.write_text(json.dumps(manifest), encoding='utf-8')
+            allowed = {'PATH', 'LANG', 'LC_ALL', 'SYSTEMROOT', 'SystemRoot', 'WINDIR', 'TEMP', 'TMP', 'TMPDIR', 'PYTHONPATH', 'TESSDATA_PREFIX',
+                       'OPENAI_API_KEY', 'CENLIO_DOCUMENT_AI_ENABLED', 'CENLIO_DOCUMENT_AI_MODEL'}
+            worker_env = {k: v for k, v in env.items() if k in allowed}
+            worker_env.update(PYTHONDONTWRITEBYTECODE='1', PYTHONUNBUFFERED='1', OMP_THREAD_LIMIT='1')
+            run = subprocess.run if runner is None else runner
+            try:
+                response = run([sys.executable, '-m', 'services.dossier_ai_worker', str(source)],
+                               cwd=Path(__file__).resolve().parents[1], env=worker_env,
+                               capture_output=True, check=True, timeout=max(.1, 28-(time.monotonic()-started)))
+                data = json.loads(response.stdout.decode('utf-8'))
+            except subprocess.TimeoutExpired:
+                raise DossierAIError('Le délai de 28 secondes de traitement est atteint. Aucun dossier terminé n’est annoncé. Réduisez les documents.') from None
+            except Exception:
+                raise DossierAIError('La préparation a échoué. Aucun résultat n’a été validé.') from None
+        if 'error' in data:
+            raise DossierAIError(data['error'])
+        data['pdf'] = base64.b64decode(data['pdf'], validate=True)
+        elapsed = time.monotonic()-started
+        if elapsed >= 29:
+            raise DossierAIError('La préparation a dépassé le délai rapide. Aucun résultat n’est présenté comme terminé en moins de 30 secondes.')
+        data['result']['seconds'] = round(elapsed, 3)
+        status = 'prepared'
+        return data
+    except Exception:
+        status = 'failed'
+        raise
+    finally:
+        try:
+            if attempt is not None:
+                with closing(SQLiteRepository(path)._connect()) as db, db:
+                    db.execute('UPDATE document_ai_attempts SET status=?,seconds=? WHERE id=? AND user_id=?',
+                               (locals().get('status', 'failed'), round(time.monotonic()-started, 3), attempt, actor))
+        finally:
+            LOCK.release()

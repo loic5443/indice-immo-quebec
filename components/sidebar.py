@@ -5,7 +5,7 @@ import streamlit as st
 
 PRIMARY_PAGES = ["Accueil", "Dossiers professionnels"]
 LEGACY_PAGES = ["Mon budget", "Comparer mes offres", "Mes questions", "Analyser", "Mes propriétés", "Marché", "Premium"]
-SECONDARY_PAGES = LEGACY_PAGES + ["Espace professionnels", "Espace créateur", "Mon compte", "À propos", "Confidentialité", "Donner mon avis", "Démonstration"]
+SECONDARY_PAGES = LEGACY_PAGES + ["Dossiers IA", "Espace professionnels", "Espace créateur", "Mon compte", "À propos", "Confidentialité", "Donner mon avis", "Démonstration"]
 PAGE_ALIASES = {
     "Analyse immobilière": "Analyser",
     "Mes analyses": "Mes propriétés",
@@ -50,6 +50,7 @@ def show_sidebar() -> str:
     )
 
     st.sidebar.button("Équipes et devis", key="secondary_pros", width="stretch", on_click=_secondary, args=("Espace professionnels",))
+    st.sidebar.button("Dossiers IA — pilote", key="secondary_document_ai", width="stretch", on_click=_secondary, args=("Dossiers IA",))
     with st.sidebar.expander('Outils pour particuliers'):
         for destination in LEGACY_PAGES:
             label = {'Mes propriétés':'Mes analyses sauvegardées', 'Marché':'Comparer des villes', 'Premium':'Premium individuel — autres outils'}.get(destination,destination)

@@ -1,0 +1,23 @@
+# Dossiers IA : pilote limité
+
+Trois profils : préparation de rénovation, justificatifs de dépenses et fiche fournisseur. Un PDF de travail avec extraits et sources; aucun formulaire officiel, décision réglementaire, validation d'identité ou admissibilité fiscale. Les renseignements absents restent absents. Les divergences sont proposées à la sélection explicite. Les saisies manuelles ne reçoivent jamais de fausse source.
+
+## Activation
+
+Le pilote reste désactivé par défaut. Créer un projet API OpenAI avec un budget d'utilisation adapté (l'abonnement ChatGPT ne couvre pas l'API). Configurer la clé uniquement dans les variables secrètes Render, jamais dans Git ni dans une conversation. Choisir un modèle actuellement disponible qui accepte les Structured Outputs de l'API Responses, puis configurer `CENLIO_DOCUMENT_AI_MODEL`, `OPENAI_API_KEY`, `CENLIO_DOCUMENT_AI_ENABLED=1`. Autoriser les identifiants des comptes pilotes dans `CENLIO_DOCUMENT_AI_PILOT_USERS` (administrateurs déjà autorisés). Aucun abonnement payant n'est créé ou modifié.
+
+Tester d'abord trois documents fictifs et contrôler les champs, citations, contradictions et PDF avant d'inviter des clients. Faire l'évaluation des facteurs relatifs à la vie privée pour ce traitement avant de recueillir des dossiers réels; cette note n'est pas une évaluation complétée ni une conclusion de conformité. Vérifier le contrat du fournisseur et les règles de conservation/région appropriées aux renseignements traités.
+
+## Limites et délais
+
+1–3 fichiers PDF/DOCX/TXT/PNG/JPG, 4 Mo par fichier et 8 Mo par lot; maximum 24 000 caractères / 60 passages. Lecture locale bornée à 9 secondes au total; appel IA au maximum 18 secondes; processus complet interrompu après 28 secondes. Le PDF de brouillon fait partie du traitement. Le dépôt réseau, l'attente de l'interface et la vérification humaine sont exclus du chronomètre. Ce budget de temps ne garantit pas une préparation réussie : un document difficile, un fournisseur lent ou un refus produit une erreur explicite. Aucune relance payante automatique.
+
+Trois tentatives par utilisateur et dix globalement par jour UTC, échecs inclus, réservation transactionnelle. Une préparation simultanée par processus. Ces plafonds limitent les appels, pas un montant monétaire garanti : configurer également les contrôles de coût du fournisseur. Aucun débit API réel ni test de latence réelle ne doit être annoncé avant activation et mesure.
+
+## Données
+
+Seul le texte extrait, les noms de fichiers et leurs passages sont transmis à l'API OpenAI après consentement explicite. `store=false`, aucun outil externe, URL fixe, aucune redirection, pas de données de compte ou de clés dans l'entrée. Les documents peuvent contenir des instructions malveillantes : l'extraction est bornée par un schéma et les valeurs doivent être présentes dans les citations sources. Cette vérification confirme une présence textuelle, pas la véracité du document ni la justesse du classement.
+
+Fichiers temporaires supprimés à la fin; résultats conservés seulement en session et dans les téléchargements utilisateur. Le bouton d'effacement vide les fichiers/résultats de la session; un téléchargement externe reste sous la responsabilité de l'utilisateur. La table `document_ai_attempts` conserve uniquement l'identifiant du compte, le profil, la date, le statut, la durée et la version de consentement; export par compte et suppression en cascade. OpenAI peut conserver des journaux de sécurité jusqu'à 30 jours par défaut : `store=false` n'est pas une rétention zéro. Ne pas recueillir de données médicales, NAS, pièces d'identité ou informations bancaires via ce pilote.
+
+Références fournisseur : https://developers.openai.com/api/docs/guides/structured-outputs et https://developers.openai.com/api/docs/guides/your-data.

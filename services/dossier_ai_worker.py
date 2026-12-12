@@ -1,0 +1,65 @@
+"""One preparation in a killable process; no unbounded provider retries."""
+import base64
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import time
+from services.dossier_ai import DossierAIError, request_ai, report_pdf
+
+
+def prepare(manifest):
+    started = time.monotonic()
+    blocks = []
+    for doc in manifest['documents']:
+        remaining = min(9 - (time.monotonic() - started), 5)
+        if remaining < .3:
+            raise DossierAIError('Lecture trop longue pour le parcours rapide. Réduisez le nombre de pages ou fournissez du texte lisible.')
+        allowed = {'PATH', 'LANG', 'LC_ALL', 'SYSTEMROOT', 'SystemRoot', 'WINDIR', 'TEMP', 'TMP', 'TMPDIR', 'PYTHONPATH', 'TESSDATA_PREFIX'}
+        env = {k: v for k, v in os.environ.items() if k in allowed}
+        env.update(PYTHONDONTWRITEBYTECODE='1', OMP_THREAD_LIMIT='1')
+        try:
+            read = subprocess.run([sys.executable, '-m', 'services.document_reader', doc['path']],
+                                  env=env, capture_output=True, timeout=remaining, check=True)
+            data = json.loads(read.stdout.decode('utf-8'))
+        except Exception:
+            raise DossierAIError('Un document n’a pas pu être lu dans le délai. Essayez un fichier plus simple.') from None
+        if 'error' in data:
+            raise DossierAIError('Un document est illisible ou protégé. Aucun envoi IA effectué.')
+        # Do not silently omit pages then call the dossier complete.
+        if data.get('warnings'):
+            raise DossierAIError('Lecture partielle du document. Séparez-le ou fournissez une version lisible avant de lancer l’IA.')
+        for block in data.get('blocks', []):
+            if block['text'].strip():
+                blocks.append({'id': len(blocks), 'document': doc['name'], 'location': block['location'],
+                               'text': block['text'], 'ocr': bool(block.get('ocr'))})
+    if sum(len(b['text']) for b in blocks) > 24000 or len(blocks) > 60:
+        raise DossierAIError('Le parcours rapide accepte au maximum 24 000 caractères et 60 passages. Séparez ce dossier.')
+    if not blocks:
+        raise DossierAIError('Aucun texte lisible. Aucun envoi IA effectué.')
+    remaining = 26 - (time.monotonic() - started)
+    if remaining < 2:
+        raise DossierAIError('Le délai de préparation est insuffisant pour lancer l’IA.')
+    result = request_ai(manifest['profile'], blocks, remaining)
+    if not result['candidates']:
+        raise DossierAIError('Aucun renseignement avec une source vérifiable n’a été repéré pour ce type de dossier. Aucun dossier n’a été produit.')
+    pdf = report_pdf(result)
+    result['seconds'] = round(time.monotonic() - started, 3)
+    result['documents'] = len(manifest['documents'])
+    return {'result': result, 'pdf': base64.b64encode(pdf).decode('ascii')}
+
+
+def main():
+    try:
+        manifest = json.loads(Path(sys.argv[1]).read_text(encoding='utf-8'))
+        result = prepare(manifest)
+    except DossierAIError as error:
+        result = {'error': str(error)}
+    except Exception:
+        result = {'error': 'La préparation a échoué. Aucun résultat n’a été validé.'}
+    print(json.dumps(result, ensure_ascii=True))
+
+
+if __name__ == '__main__':
+    main()

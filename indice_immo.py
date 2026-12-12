@@ -65,7 +65,11 @@ if st.query_params.get("analyse") == "1":
     st.query_params.pop("analyse", None)
     st.session_state["main_navigation"] = "Analyser"
 
-if is_authenticated() and st.session_state.get("return_to_tool_after_auth") in {"Analyser", "Mon budget", "Marché", "Mes questions", "Comparer mes offres", "Espace professionnels", "Dossiers professionnels"}:
+if st.query_params.get('dossiers_ia') == '1':
+    st.query_params.pop('dossiers_ia', None)
+    st.session_state['main_navigation'] = 'Dossiers IA'
+
+if is_authenticated() and st.session_state.get("return_to_tool_after_auth") in {"Analyser", "Mon budget", "Marché", "Mes questions", "Comparer mes offres", "Espace professionnels", "Dossiers professionnels", "Dossiers IA"}:
     st.session_state["main_navigation"] = st.session_state.pop("return_to_tool_after_auth")
 
 page = show_sidebar()
@@ -82,6 +86,9 @@ if page == "Accueil":
 elif page == "Dossiers professionnels":
     from components.transition import show_transition
     show_transition()
+elif page == 'Dossiers IA':
+    from components.dossier_ai import show_dossier_ai
+    show_dossier_ai()
 elif page == "Mon budget":
     show_purchase_budget()
 elif page == "Analyser":
