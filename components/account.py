@@ -332,11 +332,17 @@ def show_account() -> None:
             email = st.text_input("Adresse courriel", key="register_email")
             password = st.text_input("Mot de passe", type="password", key="register_password")
             confirmation = st.text_input("Confirmer le mot de passe", type="password")
-            referral_code = st.text_input("Code créateur (facultatif)", value=st.session_state.get("creator_referral", ""), max_chars=50)
-            st.caption("Si vous utilisez un code, votre inscription sera liée à ce créateur. Il peut recevoir 10 $ pour votre premier abonnement admissible, sans changer votre prix. Votre nom et votre courriel ne lui sont pas transmis.")
-            invitation_code = st.text_input("Code d'invitation bêta (si requis)")
-            st.caption("Vous choisirez votre profil et vos préférences dans le court démarrage suivant."
-                       " Ces choix peuvent être modifiés plus tard dans Mon compte.")
+            if st.session_state.get('return_to_tool_after_auth') == 'Dossiers professionnels':
+                referral_code = ""
+                with st.expander('Vous avez reçu un code d’invitation?'):
+                    invitation_code = st.text_input("Code d'invitation bêta (si requis)")
+                st.caption("Après l’inscription, vous retrouverez l’espace professionnel. Aucun paiement ne démarre lors de la création du compte.")
+            else:
+                referral_code = st.text_input("Code créateur (facultatif)", value=st.session_state.get("creator_referral", ""), max_chars=50)
+                st.caption("Si vous utilisez un code, votre inscription sera liée à ce créateur. Sa rémunération éventuelle suit les conditions de l’offre applicable, sans changer votre prix. Votre nom et votre courriel ne lui sont pas transmis.")
+                invitation_code = st.text_input("Code d'invitation bêta (si requis)")
+                st.caption("Vous choisirez votre profil et vos préférences dans le court démarrage suivant."
+                           " Ces choix peuvent être modifiés plus tard dans Mon compte.")
             submitted = st.form_submit_button("Créer mon compte", type="primary", width="stretch")
         if submitted:
             errors = validate_registration(name, email, password, confirmation)

@@ -21,6 +21,8 @@ class AccountAnalysisReturnTests(unittest.TestCase):
             text = ' '.join(value.value for value in app.markdown)
             self.assertIn('compte professionnel', text)
             self.assertNotIn('Un premier résultat est offert par outil', text)
+            self.assertFalse(any(field.label == 'Code créateur (facultatif)' for field in app.text_input))
+            self.assertIn('Après l’inscription, vous retrouverez', ' '.join(value.value for value in app.caption))
 
     def _premium_return_app(self, database_path):
         return AppTest.from_string(f'''
