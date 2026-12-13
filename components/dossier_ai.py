@@ -20,7 +20,7 @@ def _show_examples():
             st.download_button('Ouvrir / télécharger : '+name, data, name, 'image/jpeg' if name.endswith('.jpg') else 'application/pdf', key=f'document_examples_{example_profile}_{index}')
         st.caption('Ces documents sont des entrées de test. Les points ci-dessous sont une référence préparée par Cenlio, pas des résultats produits par une IA.')
         for line in pack['checks']:
-            st.write('• '+line)
+            st.text('• '+line)
         from pathlib import Path
         import json
         proof_path = Path(__file__).resolve().parents[1]/'deployment'/'document_examples_readiness.json'
