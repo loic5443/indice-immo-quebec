@@ -23,6 +23,12 @@ def candidate(value='125,00 $ CAD', field='total', quote=None):
 
 
 class GroundingTests(unittest.TestCase):
+    def test_wrong_block_number_recovers_only_unique_exact_source(self):
+        blocks=BLOCKS+[{'id':1,'text':'Total : 300,00 $ CAD','document':'avenant.pdf','location':'p. 2','ocr':False}]
+        result=ground('expenses',{'candidates':[candidate('300,00 $ CAD')]},blocks)
+        self.assertEqual(result['candidates'][0]['document'],'avenant.pdf')
+        ambiguous=blocks+[dict(blocks[1],id=2,document='autre.pdf')]
+        self.assertEqual(ground('expenses',{'candidates':[candidate('300,00 $ CAD')]},ambiguous)['candidates'],[])
     def test_each_supported_domain_has_source_grounding(self):
         for profile, field in [('renovation', 'contractor'), ('supplier', 'company'), ('expenses', 'supplier')]:
             result = ground(profile, {'candidates': [candidate('Exemple inc.', field, 'Entreprise : Exemple inc.')]}, BLOCKS)

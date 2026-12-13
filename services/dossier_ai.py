@@ -86,9 +86,17 @@ def ground(profile, answer, blocks):
         if not isinstance(field, str) or field not in PROFILES[profile]['fields'] or not block or not isinstance(value, str) or not isinstance(quote, str) or not 1 <= len(value.strip()) <= 300 or not 1 <= len(quote.strip()) <= 600:
             rejected += 1
             continue
-        if not normalized(value) or normalized(value) not in normalized(quote) or normalized(quote) not in normalized(block['text']):
+        if not normalized(value) or normalized(value) not in normalized(quote):
             rejected += 1
             continue
+        if normalized(quote) not in normalized(block['text']):
+            # A model can misnumber a block. Recover only an exact quote with a
+            # UNIQUE real source; never invent or fuzzy-match a citation.
+            matching = [b for b in blocks if normalized(quote) in normalized(b['text'])]
+            if len(matching) != 1:
+                rejected += 1
+                continue
+            block = matching[0]
         item = {'field': field, 'value': value.strip(), 'quote': quote.strip(),
                 'document': block['document'], 'location': block['location'], 'ocr': block['ocr']}
         if item not in found:
@@ -116,7 +124,17 @@ def request_ai(profile, blocks, timeout, env=None, post=None):
         'Conserve les valeurs différentes du même champ pour laisser l’utilisateur choisir. '
         'Un champ peut avoir plusieurs valeurs pour des factures distinctes : ne les additionne pas. '
         'Chaque proposition exige un block_id et un passage quote exact issu de ce bloc.'
+        ' Parcours TOUS les blocs pour CHAQUE champ. Ne choisis jamais une valeur à la place de l’utilisateur. '
+        'Extrais toutes les valeurs distinctes, même si une date ou un montant apparaît dans un avenant plus récent; '
+        'un avenant non signé ne remplace pas automatiquement une soumission. '
+        'Copie des citations courtes depuis le texte, sans réécrire les mots ni ajouter un titre absent. '
+        'Sépare le nom de l’entreprise de ses coordonnées lorsque ces éléments sont distincts. '
     )
+    if profile == 'renovation':
+        instructions += (' quote_reference : recherche le numéro dans les titres ET les références de soumission. '
+                         'quoted_cost : conserve les prix totaux indiqués des soumissions et des avenants, avec devise et taxes si elles sont indiquées. '
+                         'Un budget cible du client, un acompte ou un sous-total ne remplace pas le total de soumission. '
+                         'planned_date : conserve les dates de début souhaitées initiales et révisées, sans les confondre avec une date de validité ou d’émission.')
     payload = {'model': env['CENLIO_DOCUMENT_AI_MODEL'].strip(), 'store': False,
                'instructions': instructions,
                'input': json.dumps({'fields': PROFILES[profile]['fields'], 'documents': blocks}, ensure_ascii=False),

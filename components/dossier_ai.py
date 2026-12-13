@@ -58,7 +58,7 @@ def _show_examples():
 def show_dossier_ai():
     st.title('Vos documents → un dossier à vérifier')
     st.write('Déposez vos documents. Cenlio repère les renseignements, montre leurs sources et prépare un PDF de travail.')
-    st.info('Pilote : rénovation, justificatifs de dépenses et fiche fournisseur. Le traitement vise moins de 30 secondes pour de petits documents lisibles. Le transfert des fichiers et votre vérification ne sont pas compris. Ce délai n’est pas encore validé avec le service IA réel.')
+    st.info('Pilote : rénovation, justificatifs de dépenses et fiche fournisseur. Le traitement vise moins de 30 secondes pour de petits documents lisibles. Le transfert des fichiers et votre vérification ne sont pas compris. Les mesures sur les exemples ne garantissent pas ce délai pour vos documents.')
     st.caption('Ce parcours prépare des renseignements; il ne remplit pas un formulaire officiel et ne confirme ni permis, ni admissibilité, ni conformité. Aucun abonnement supplémentaire n’est facturé par cet écran.')
     if not configured():
         st.warning('IA non activée : aucun document n’est envoyé à une IA et aucun appel payant n’est effectué. Les exemples ci-dessous sont consultables sans compte. L’extraction IA réelle reste à évaluer.')
