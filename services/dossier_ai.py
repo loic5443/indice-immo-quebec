@@ -36,7 +36,23 @@ class DossierAIError(ValueError):
 
 def configured(env=None):
     env = os.environ if env is None else env
+    if env.get('CENLIO_DOCUMENT_AI_PROVIDER', 'openai') == 'groq':
+        return (env.get('CENLIO_DOCUMENT_AI_ENABLED') == '1'
+                and env.get('CENLIO_GROQ_FREE_PLAN_CONFIRMED') == '1'
+                and bool(env.get('GROQ_API_KEY', '').strip())
+                and env.get('CENLIO_DOCUMENT_AI_MODEL') == 'openai/gpt-oss-20b')
+    if env.get('CENLIO_DOCUMENT_AI_PROVIDER', 'openai') != 'openai':
+        return False
     return env.get('CENLIO_DOCUMENT_AI_ENABLED') == '1' and bool(env.get('OPENAI_API_KEY', '').strip()) and bool(env.get('CENLIO_DOCUMENT_AI_MODEL', '').strip())
+
+
+def provider_details(env=None):
+    env = os.environ if env is None else env
+    if env.get('CENLIO_DOCUMENT_AI_PROVIDER', 'openai') == 'groq':
+        return {'id': 'groq', 'name': 'Groq', 'data_url': 'https://console.groq.com/docs/your-data',
+                'privacy': 'Groq indique ne pas conserver les entrées et sorties par défaut pour l’inférence. Des journaux de dépannage ou de lutte contre les abus peuvent toutefois les conserver jusqu’à 30 jours, sauf obligation légale plus longue.'}
+    return {'id': 'openai', 'name': 'OpenAI', 'data_url': 'https://developers.openai.com/api/docs/guides/your-data',
+            'privacy': 'Le stockage de la réponse chez OpenAI est désactivé. Cela ne supprime pas ses éventuels journaux de sécurité, conservés jusqu’à 30 jours par défaut. Les données API ne servent pas à entraîner les modèles par défaut.'}
 
 
 def schema(profile):
@@ -106,16 +122,35 @@ def request_ai(profile, blocks, timeout, env=None, post=None):
                'input': json.dumps({'fields': PROFILES[profile]['fields'], 'documents': blocks}, ensure_ascii=False),
                'max_output_tokens': 4000,
                'text': {'format': {'type': 'json_schema', 'name': 'cenlio_dossier', 'strict': True, 'schema': schema(profile)}}}
+    groq = provider_details(env)['id'] == 'groq'
+    endpoint = 'https://api.openai.com/v1/responses'
+    key = env.get('OPENAI_API_KEY', '')
+    if groq:
+        endpoint = 'https://api.groq.com/openai/v1/chat/completions'
+        key = env['GROQ_API_KEY']
+        payload = {'model': env['CENLIO_DOCUMENT_AI_MODEL'],
+                   'messages': [{'role': 'system', 'content': instructions},
+                                {'role': 'user', 'content': payload['input']}],
+                   'max_completion_tokens': 4000, 'reasoning_effort': 'low',
+                   'response_format': {'type': 'json_schema', 'json_schema': {
+                       'name': 'cenlio_dossier', 'strict': True, 'schema': schema(profile)}}}
     if post is None:
         import requests
         post = requests.post
     try:
-        response = post('https://api.openai.com/v1/responses',
-                        headers={'Authorization': 'Bearer ' + env['OPENAI_API_KEY'], 'Content-Type': 'application/json'},
+        response = post(endpoint,
+                        headers={'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json'},
                         json=payload, timeout=max(.1, min(18, timeout)), allow_redirects=False)
+        if groq and response.status_code == 429:
+            raise DossierAIError('Le quota gratuit Groq est atteint ou temporairement limité. Aucun service payant de secours n’est appelé. Réessayez plus tard.')
         if response.status_code != 200 or len(response.content) > 1000000:
             raise DossierAIError('Le fournisseur IA n’a pas terminé la préparation. Réessayez plus tard.')
         data = response.json()
+        if groq:
+            choices = data.get('choices', [])
+            if len(choices) != 1 or choices[0].get('finish_reason') != 'stop' or choices[0].get('message', {}).get('refusal'):
+                raise DossierAIError('Préparation IA interrompue ou incomplète. Aucun résultat présenté comme terminé.')
+            return ground(profile, json.loads(choices[0]['message']['content']), blocks)
         if data.get('status') != 'completed':
             raise DossierAIError('Préparation IA interrompue ou incomplète. Aucun résultat présenté comme terminé.')
         text_parts = []

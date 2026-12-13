@@ -4,7 +4,7 @@ import streamlit as st
 from components.account import current_user, is_authenticated
 from components.sidebar import go_to
 from data.database import DATABASE_PATH
-from services.dossier_ai import PROFILES, DossierAIError, configured, review, report_pdf
+from services.dossier_ai import PROFILES, DossierAIError, configured, provider_details, review, report_pdf
 from services.dossier_ai_service import pilot_allowed, prepare
 
 
@@ -63,10 +63,12 @@ def show_dossier_ai():
         st.warning('Le branchement IA est développé, mais son accès API n’est pas encore activé. Aucun document ne peut être envoyé pour le moment.')
         return
     generation = st.session_state.get('dossier_ai_generation', 0)
+    provider = provider_details()
     profile = st.selectbox('Quel dossier préparez-vous?', list(PROFILES), format_func=lambda p: PROFILES[p]['title'], key='dossier_ai_profile')
     st.write('Un à trois fichiers : PDF, DOCX, texte, PNG ou JPG. Maximum 4 Mo par fichier, 8 Mo au total. Les documents longs ou difficiles à lire seront refusés dans ce parcours rapide.')
     files = st.file_uploader('Vos documents', type=['pdf', 'docx', 'txt', 'png', 'jpg', 'jpeg'], accept_multiple_files=True, key=f'dossier_ai_files_{generation}')
-    digest = hashlib.sha256(profile.encode())
+    import os
+    digest = hashlib.sha256((profile+'|'+provider['id']+'|'+os.environ.get('CENLIO_DOCUMENT_AI_MODEL', '')).encode())
     for file in files:
         digest.update(file.name.encode())
         digest.update(file.getvalue())
@@ -76,11 +78,11 @@ def show_dossier_ai():
         st.session_state.pop('dossier_ai_review_pdf', None)
         st.session_state['dossier_ai_batch'] = batch
     with st.expander('Où vont mes renseignements?', expanded=True):
-        st.write('Les fichiers sont lus sur le serveur Cenlio. Leur texte et leurs noms sont ensuite transmis à OpenAI pour proposer les champs du dossier. Ne joignez pas de NAS, données bancaires, pièces d’identité ni documents médicaux. Utilisez des documents fictifs pour un premier essai.')
+        st.write('Les fichiers sont lus sur le serveur Cenlio. Leur texte et leurs noms sont ensuite transmis à '+provider['name']+' pour proposer les champs du dossier. Ne joignez pas de NAS, données bancaires, pièces d’identité ni documents médicaux. Utilisez des documents fictifs pour un premier essai.')
         st.write('Les fichiers temporaires sont supprimés après le traitement. Le résultat reste dans cette session et dans les PDF que vous téléchargez; il n’est pas sauvegardé dans votre espace. Cenlio conserve seulement la date, le type de dossier, la durée, le statut et la version du consentement pour limiter les essais.')
-        st.write('Le stockage de la réponse chez OpenAI est désactivé. Cela ne supprime pas ses éventuels journaux de sécurité, conservés jusqu’à 30 jours par défaut. Le traitement peut avoir lieu hors Québec. Les données API ne servent pas à entraîner les modèles par défaut.')
-        st.link_button('Règles de traitement des données OpenAI', 'https://developers.openai.com/api/docs/guides/your-data')
-    consent = st.checkbox('Je suis autorisé à utiliser ces documents et j’accepte que leur texte soit transmis à OpenAI pour préparer ce dossier.', key=f'dossier_ai_consent_{batch}')
+        st.write(provider['privacy']+' Le traitement peut avoir lieu hors Québec.')
+        st.link_button('Règles de traitement des données '+provider['name'], provider['data_url'])
+    consent = st.checkbox('Je suis autorisé à utiliser ces documents et j’accepte que leur texte soit transmis à '+provider['name']+' pour préparer ce dossier.', key=f'dossier_ai_consent_{batch}')
     if st.button('Préparer mon brouillon', type='primary', disabled=not files or not consent):
         st.session_state.pop('dossier_ai_output', None)
         st.session_state.pop('dossier_ai_review_pdf', None)

@@ -11,14 +11,14 @@ import tempfile
 import threading
 import time
 from repositories.sqlite_repository import SQLiteRepository
-from services.dossier_ai import PROFILES, DossierAIError, configured
+from services.dossier_ai import PROFILES, DossierAIError, configured, provider_details
 
 CONSENT_VERSION = 'document-ai-2026-12-12-v1'
 LOCK = threading.BoundedSemaphore(1)
 
 
 def pilot_allowed(actor, path, env=None):
-    env = os.environ if env is None else env
+    env = dict(os.environ if env is None else env)
     if type(actor) is not int:
         return False
     with closing(SQLiteRepository(path)._connect()) as db:
@@ -30,13 +30,13 @@ def pilot_allowed(actor, path, env=None):
 
 
 def prepare(actor, path, profile, documents, consent=False, env=None, runner=None):
-    env = os.environ if env is None else env
+    env = dict(os.environ if env is None else env)
     if not pilot_allowed(actor, path, env):
         raise PermissionError('Ce pilote est réservé aux comptes autorisés par Cenlio.')
     if not configured(env):
         raise DossierAIError('Le service IA n’est pas encore activé par Cenlio.')
     if consent is not True:
-        raise DossierAIError('Autorisez explicitement la lecture et l’envoi du texte à OpenAI avant de continuer.')
+        raise DossierAIError('Autorisez explicitement la lecture et l’envoi du texte à '+provider_details(env)['name']+' avant de continuer.')
     if profile not in PROFILES:
         raise DossierAIError('Type de dossier non pris en charge.')
     if not isinstance(documents, list) or not 1 <= len(documents) <= 3:
@@ -64,7 +64,7 @@ def prepare(actor, path, profile, documents, consent=False, env=None, runner=Non
             # All attempts count, including failures; no unlimited paid retries.
             if count >= 3 or global_count >= 10:
                 raise DossierAIError('La limite quotidienne du pilote est atteinte : trois essais par compte et dix au total (jour UTC).')
-            attempt = db.execute('INSERT INTO document_ai_attempts(user_id,profile,started_at,consent_version) VALUES(?,?,?,?)', (actor, profile, now, CONSENT_VERSION)).lastrowid
+            attempt = db.execute('INSERT INTO document_ai_attempts(user_id,profile,started_at,consent_version) VALUES(?,?,?,?)', (actor, profile, now, CONSENT_VERSION+'-'+provider_details(env)['id'])).lastrowid
         with tempfile.TemporaryDirectory(prefix='cenlio-ai-') as folder:
             manifest = {'profile': profile, 'documents': []}
             for index, doc in enumerate(documents):
@@ -76,8 +76,9 @@ def prepare(actor, path, profile, documents, consent=False, env=None, runner=Non
             source = Path(folder)/'manifest.json'
             source.write_text(json.dumps(manifest), encoding='utf-8')
             allowed = {'PATH', 'LANG', 'LC_ALL', 'SYSTEMROOT', 'SystemRoot', 'WINDIR', 'TEMP', 'TMP', 'TMPDIR', 'PYTHONPATH', 'TESSDATA_PREFIX',
-                       'OPENAI_API_KEY', 'CENLIO_DOCUMENT_AI_ENABLED', 'CENLIO_DOCUMENT_AI_MODEL'}
+                       'OPENAI_API_KEY', 'GROQ_API_KEY', 'CENLIO_GROQ_FREE_PLAN_CONFIRMED', 'CENLIO_DOCUMENT_AI_PROVIDER', 'CENLIO_DOCUMENT_AI_ENABLED', 'CENLIO_DOCUMENT_AI_MODEL'}
             worker_env = {k: v for k, v in env.items() if k in allowed}
+            worker_env.pop('OPENAI_API_KEY' if provider_details(env)['id'] == 'groq' else 'GROQ_API_KEY', None)
             worker_env.update(PYTHONDONTWRITEBYTECODE='1', PYTHONUNBUFFERED='1', OMP_THREAD_LIMIT='1')
             run = subprocess.run if runner is None else runner
             try:

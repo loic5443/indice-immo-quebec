@@ -1,5 +1,15 @@
 # Dossiers IA : pilote limité
 
+## Alternative gratuite Groq
+
+Branchement développé pour le compte Groq Free, sans carte ni passage au plan Developer. Le fournisseur ne peut pas être activé sans compte et clé privée appartenant à Cenlio. Configuration secrète Render : `GROQ_API_KEY`, `CENLIO_DOCUMENT_AI_PROVIDER=groq`, `CENLIO_DOCUMENT_AI_MODEL=openai/gpt-oss-20b`, puis `CENLIO_GROQ_FREE_PLAN_CONFIRMED=1` uniquement après vérification que l'organisation est sur Free sans moyen de paiement, et `CENLIO_DOCUMENT_AI_ENABLED=1`. Ne jamais coller la clé dans une conversation ou un dépôt. Le modèle et la prise en charge du schéma strict ont été vérifiés dans la documentation Groq le 12 décembre 2026.
+
+La confirmation de configuration n'est pas une vérification bancaire automatique : une clé API ne prouve pas le plan du compte. Rester sur Free; désactiver Cenlio avant toute modification du plan. Au quota atteint (HTTP 429), afficher une erreur, sans relance automatique ni fournisseur payant de secours. Les trois essais par compte et dix au total par jour restent en place. Ne pas promettre un nombre de dossiers gratuit illimité ni une durée de quota permanente.
+
+Le consentement identifie Groq, est renouvelé si le fournisseur ou modèle change et figure dans le compteur. Seule la clé du fournisseur sélectionné atteint son processus IA; les processus de lecture ne reçoivent aucune clé. Les valeurs et citations sont vérifiées par le même contrôle de présence textuelle. Avant toute ouverture aux documents réels : compléter l'évaluation des facteurs relatifs à la vie privée et les contrôles fournisseur. Premier essai sur les ensembles fictifs seulement. Les tests simulés ne remplacent pas un appel réel.
+
+Sources : https://console.groq.com/docs/billing-faqs ; https://console.groq.com/docs/rate-limits ; https://console.groq.com/docs/structured-outputs ; https://console.groq.com/docs/your-data.
+
 Trois profils : préparation de rénovation, justificatifs de dépenses et fiche fournisseur. Un PDF de travail avec extraits et sources; aucun formulaire officiel, décision réglementaire, validation d'identité ou admissibilité fiscale. Les renseignements absents restent absents. Les divergences sont proposées à la sélection explicite. Les saisies manuelles ne reçoivent jamais de fausse source.
 
 ## Activation
