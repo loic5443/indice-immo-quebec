@@ -21,6 +21,27 @@ def _show_examples():
         st.caption('Ces documents sont des entrées de test. Les points ci-dessous sont une référence préparée par Cenlio, pas des résultats produits par une IA.')
         for line in pack['checks']:
             st.text('• '+line)
+        from scripts.document_ai_benchmark import benchmark_folder
+        import os
+        live_folder = benchmark_folder(os.environ)
+        if live_folder and (live_folder/'report.json').is_file():
+            try:
+                import json
+                live_report = json.loads((live_folder/'report.json').read_text(encoding='utf-8'))
+                case = live_report['cases'].get(example_profile)
+                if case and case['status'] == 'prepared':
+                    st.subheader('Résultat du test réel sur ces documents fictifs')
+                    st.write(f"Brouillon obtenu en {case['seconds']:.2f} secondes de traitement serveur, lecture et PDF compris. Ce résultat reste à vérifier; ce n’est pas un délai garanti pour vos documents.")
+                    st.caption('Essai réalisé le '+live_report['started_at'][:10]+'. Afficher ce résultat ne lance pas de nouvel appel IA.')
+                    usage = case['result'].get('usage',{})
+                    if usage.get('total_tokens'):
+                        st.write(f"Consommation mesurée : {usage['total_tokens']} unités de texte, entrée et sortie comprises.")
+                    st.download_button('Télécharger le brouillon du véritable essai IA', (live_folder/(example_profile+'.pdf')).read_bytes(), 'Cenlio-essai-IA-'+example_profile+'.pdf', 'application/pdf', key='ai_real_pdf_'+example_profile)
+                elif case:
+                    st.warning('Le test réel de cet ensemble n’a pas abouti : '+case['error'])
+                st.download_button('Télécharger les mesures des essais fictifs', json.dumps(live_report,ensure_ascii=False,indent=2),'Cenlio-mesures-IA-fictives.json','application/json',key='ai_real_measurements')
+            except (ValueError,KeyError,OSError):
+                pass
         from pathlib import Path
         import json
         proof_path = Path(__file__).resolve().parents[1]/'deployment'/'document_examples_readiness.json'

@@ -144,13 +144,16 @@ def request_ai(profile, blocks, timeout, env=None, post=None):
         if groq and response.status_code == 429:
             raise DossierAIError('Le quota gratuit Groq est atteint ou temporairement limité. Aucun service payant de secours n’est appelé. Réessayez plus tard.')
         if response.status_code != 200 or len(response.content) > 1000000:
-            raise DossierAIError('Le fournisseur IA n’a pas terminé la préparation. Réessayez plus tard.')
+            raise DossierAIError(f'Le fournisseur IA n’a pas terminé la préparation (HTTP {response.status_code}). Réessayez plus tard.')
         data = response.json()
         if groq:
             choices = data.get('choices', [])
             if len(choices) != 1 or choices[0].get('finish_reason') != 'stop' or choices[0].get('message', {}).get('refusal'):
                 raise DossierAIError('Préparation IA interrompue ou incomplète. Aucun résultat présenté comme terminé.')
-            return ground(profile, json.loads(choices[0]['message']['content']), blocks)
+            result = ground(profile, json.loads(choices[0]['message']['content']), blocks)
+            usage = data.get('usage', {})
+            result['usage'] = {k: usage[k] for k in ('prompt_tokens','completion_tokens','total_tokens') if type(usage.get(k)) is int and 0 <= usage[k] <= 10000000}
+            return result
         if data.get('status') != 'completed':
             raise DossierAIError('Préparation IA interrompue ou incomplète. Aucun résultat présenté comme terminé.')
         text_parts = []

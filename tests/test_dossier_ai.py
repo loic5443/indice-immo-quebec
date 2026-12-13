@@ -108,6 +108,11 @@ class PreparationTests(unittest.TestCase):
         with self.assertRaises(DossierAIError): prepare(self.user, self.path, 'expenses', self.docs, True, dict(self.env, CENLIO_DOCUMENT_AI_ENABLED='0'), runner)
         runner.assert_not_called()
 
+    def test_pilot_email_only_grants_access_to_explicit_existing_account(self):
+        from services.dossier_ai_service import pilot_allowed
+        self.assertTrue(pilot_allowed(self.user,self.path,{'CENLIO_DOCUMENT_AI_PILOT_EMAILS':'FICTIF@example.org'}))
+        self.assertFalse(pilot_allowed(self.user,self.path,{'CENLIO_DOCUMENT_AI_PILOT_EMAILS':'other@example.org'}))
+
     def test_preparation_cleanup_limits_and_metadata_only(self):
         for i in range(3):
             output = prepare(self.user, self.path, 'expenses', self.docs, True, self.env, self.runner)

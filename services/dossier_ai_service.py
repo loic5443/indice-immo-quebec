@@ -22,11 +22,12 @@ def pilot_allowed(actor, path, env=None):
     if type(actor) is not int:
         return False
     with closing(SQLiteRepository(path)._connect()) as db:
-        user = db.execute('SELECT role FROM users WHERE id=?', (actor,)).fetchone()
+        user = db.execute('SELECT role,email FROM users WHERE id=?', (actor,)).fetchone()
     if not user:
         return False
     allowed = {int(v.strip()) for v in env.get('CENLIO_DOCUMENT_AI_PILOT_USERS', '').split(',') if v.strip().isdigit()}
-    return user['role'] == 'admin' or actor in allowed
+    emails = {v.strip().casefold() for v in env.get('CENLIO_DOCUMENT_AI_PILOT_EMAILS','').split(',') if v.strip()}
+    return user['role'] == 'admin' or actor in allowed or user['email'].casefold() in emails
 
 
 def prepare(actor, path, profile, documents, consent=False, env=None, runner=None):

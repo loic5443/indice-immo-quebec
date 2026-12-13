@@ -43,6 +43,12 @@ class GroqProviderTests(unittest.TestCase):
         self.assertEqual(post.call_count, 1)
         self.assertIn('groq.com', post.call_args.args[0])
 
+    def test_records_actual_provider_usage_not_an_estimate(self):
+        reply = response()
+        reply.json.return_value['usage']={'prompt_tokens':1200,'completion_tokens':700,'total_tokens':1900,'untrusted':'ignore'}
+        result = request_ai('expenses',BLOCKS,10,ENV,Mock(return_value=reply))
+        self.assertEqual(result['usage'],{'prompt_tokens':1200,'completion_tokens':700,'total_tokens':1900})
+
     def test_truncation_invalid_json_and_fabrication_do_not_succeed(self):
         for answer in (response(finish='length'), response(content='bad json')):
             with self.assertRaises(DossierAIError): request_ai('expenses', BLOCKS, 10, ENV, Mock(return_value=answer))
