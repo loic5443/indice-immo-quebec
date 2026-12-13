@@ -7,6 +7,13 @@ def show_home():
     st.markdown("<section class='hero-image-panel pro-hero'><div class='hero-content'><p class='hero-eyebrow'>CENLIO POUR LES PROFESSIONNELS</p><h1 class='hero-title'>Déposez les documents.<br>Préparez le dossier client.</h1><p class='hero-copy'>Cenlio repère les chiffres lisibles et leur source. Vérifiez les propositions, complétez ce qui manque et préparez les scénarios et le rapport client, sans tout retaper.</p><p class='hero-proof'><span>Chiffres et sources visibles</span><span>Rapport client PDF</span><span>199 $ CA / mois</span></p></div></section>", unsafe_allow_html=True)
     st.button('Voir un dossier exemple, sans compte', on_click=go_to,args=('Dossiers professionnels',),type='primary',key='home_pro_demo',width='stretch')
     st.caption('199 $ CA/mois. Exemple fictif sans compte. Cinq nouveaux dossiers par période mensuelle, pour un utilisateur. Taxes applicables en sus. Renouvellement automatique; annulation du renouvellement en ligne.')
+    with st.container(border=True):
+        st.subheader('Dossiers IA : voyez les documents de test')
+        st.write('Soumission de plusieurs pages, factures avec tableaux et photo de reçu : découvrez les formats sur lesquels nous préparons le nouveau parcours.')
+        from services.dossier_ai import configured
+        if not configured():
+            st.caption('L’IA n’est pas encore activée. Les exemples sont fictifs et consultables gratuitement, sans compte; ils ne prouvent pas encore la qualité ni la vitesse de l’extraction IA.')
+        st.button('Voir les documents et le pilote IA', on_click=go_to, args=('Dossiers IA',), key='home_document_ai', width='stretch')
     st.subheader('Moins de calculs à reprendre. Une discussion plus claire.')
     for col,title,body in zip(st.columns(3),('1. Déposez les documents','2. Vérifiez les chiffres','3. Remettez le rapport'),('Ajoutez le relevé hypothécaire, les renseignements des propriétés et le budget. PDF, images, Word ou texte.','Chaque proposition montre sa source. Choisissez entre les valeurs différentes et complétez les champs non reconnus.','Préparez le calendrier d’argent, les scénarios de retard de vente et le PDF à remettre au client. Gardez le dossier à jour.')):
         with col:

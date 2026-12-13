@@ -21,3 +21,11 @@ Seul le texte extrait, les noms de fichiers et leurs passages sont transmis à l
 Fichiers temporaires supprimés à la fin; résultats conservés seulement en session et dans les téléchargements utilisateur. Le bouton d'effacement vide les fichiers/résultats de la session; un téléchargement externe reste sous la responsabilité de l'utilisateur. La table `document_ai_attempts` conserve uniquement l'identifiant du compte, le profil, la date, le statut, la durée et la version de consentement; export par compte et suppression en cascade. OpenAI peut conserver des journaux de sécurité jusqu'à 30 jours par défaut : `store=false` n'est pas une rétention zéro. Ne pas recueillir de données médicales, NAS, pièces d'identité ou informations bancaires via ce pilote.
 
 Références fournisseur : https://developers.openai.com/api/docs/guides/structured-outputs et https://developers.openai.com/api/docs/guides/your-data.
+
+## Exemples représentatifs et budget nul
+
+Le 12 décembre, l'utilisateur a confirmé : aucune dépense pour le moment. Ne pas activer une API payante. Les trois ensembles fictifs sont téléchargeables sans compte depuis le pilote et accessibles depuis l'accueil : neuf documents, treize pages PDF plus une image JPEG. Ils reproduisent des formats de clients, pas des dossiers clients authentiques. Les points de référence sont écrits à la main et ne sont jamais présentés comme des sorties IA.
+
+`python -m scripts.evaluate_document_examples --output <dossier>` mesure la lecture locale uniquement, sans clé ni appel API. En construction Docker Linux, `python -m scripts.verify_document_examples` exerce le même lecteur avec les PDF multipages et la photo, exige la présence des montants/références de contrôle et échoue si l'OCR n'a pas fonctionné. Le rapport embarqué porte uniquement sur cet environnement de construction; aucune qualité ou latence IA réelle n'en est déduite.
+
+Limite fonctionnelle constatée : le profil dépenses ne produit pas encore un registre consolidé de factures. La sélection par champ exige de traiter les factures séparément pour un résultat final distinct. Ne pas promettre une comptabilité automatisée multi-factures.

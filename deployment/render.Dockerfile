@@ -17,6 +17,9 @@ RUN python -c "import os; p='/usr/bin/caddy'; a='security.capability'; os.remove
 COPY --chown=app:app . .
 # Search and sharing metadata must be present before JavaScript starts.
 RUN python -m services.public_seo
+# Exercise the exact reader with multi-page fictional PDFs and a real JPEG.
+# No API calls, user documents, credentials or database access in this check.
+RUN python -m scripts.verify_document_examples
 # The launcher owns the mounted directory, then drops root before migrations
 # or any server starts. No database is initialized in the build image.
 EXPOSE 10000

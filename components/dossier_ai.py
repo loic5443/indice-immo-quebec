@@ -8,11 +8,40 @@ from services.dossier_ai import PROFILES, DossierAIError, configured, review, re
 from services.dossier_ai_service import pilot_allowed, prepare
 
 
+def _show_examples():
+    from services.dossier_ai_examples import packs, archive
+    with st.expander('Voir de vrais formats de documents — exemples entièrement fictifs', expanded=True):
+        st.write('Ces exemples reproduisent la forme de documents clients : soumission de plusieurs pages, tableaux, avenant, factures, présentation fournisseur et photo de reçu. Les noms, coordonnées et transactions sont inventés.')
+        examples = packs()
+        example_profile = st.selectbox('Ensemble à examiner', list(examples), format_func=lambda p: examples[p]['title'], key='document_examples_profile')
+        pack = examples[example_profile]
+        st.download_button('Télécharger les trois documents et le guide', archive(example_profile), f'Cenlio-exemples-{example_profile}.zip', 'application/zip', key='document_examples_zip_'+example_profile)
+        for index, (name, data) in enumerate(pack['documents']):
+            st.download_button('Ouvrir / télécharger : '+name, data, name, 'image/jpeg' if name.endswith('.jpg') else 'application/pdf', key=f'document_examples_{example_profile}_{index}')
+        st.caption('Ces documents sont des entrées de test. Les points ci-dessous sont une référence préparée par Cenlio, pas des résultats produits par une IA.')
+        for line in pack['checks']:
+            st.write('• '+line)
+        from pathlib import Path
+        import json
+        proof_path = Path(__file__).resolve().parents[1]/'deployment'/'document_examples_readiness.json'
+        if proof_path.exists():
+            try:
+                proof = json.loads(proof_path.read_text(encoding='utf-8'))
+                reading = proof['packs'][example_profile]
+                if reading['status'] == 'read' and not reading.get('missing_source_anchors'):
+                    st.caption(f"Test de lecture à la construction du serveur : {reading['blocks']} pages/passages lus, dont {reading['ocr_blocks']} par reconnaissance d’image. Ce test n’évalue ni la qualité de l’IA ni sa vitesse en utilisation réelle.")
+            except (ValueError, KeyError, OSError):
+                pass
+
+
 def show_dossier_ai():
     st.title('Vos documents → un dossier à vérifier')
     st.write('Déposez vos documents. Cenlio repère les renseignements, montre leurs sources et prépare un PDF de travail.')
     st.info('Pilote : rénovation, justificatifs de dépenses et fiche fournisseur. Le traitement vise moins de 30 secondes pour de petits documents lisibles. Le transfert des fichiers et votre vérification ne sont pas compris. Ce délai n’est pas encore validé avec le service IA réel.')
     st.caption('Ce parcours prépare des renseignements; il ne remplit pas un formulaire officiel et ne confirme ni permis, ni admissibilité, ni conformité. Aucun abonnement supplémentaire n’est facturé par cet écran.')
+    if not configured():
+        st.warning('IA non activée : aucun document n’est envoyé à une IA et aucun appel payant n’est effectué. Les exemples ci-dessous sont consultables sans compte. L’extraction IA réelle reste à évaluer.')
+    _show_examples()
     user = current_user() if is_authenticated() else None
     owner = user['id'] if user else None
     if st.session_state.get('dossier_ai_owner') != owner:

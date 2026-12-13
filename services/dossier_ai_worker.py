@@ -9,8 +9,8 @@ import time
 from services.dossier_ai import DossierAIError, request_ai, report_pdf
 
 
-def prepare(manifest):
-    started = time.monotonic()
+def read_documents(manifest, started=None):
+    started = time.monotonic() if started is None else started
     blocks = []
     for doc in manifest['documents']:
         remaining = min(9 - (time.monotonic() - started), 5)
@@ -26,6 +26,8 @@ def prepare(manifest):
         except Exception:
             raise DossierAIError('Un document n’a pas pu être lu dans le délai. Essayez un fichier plus simple.') from None
         if 'error' in data:
+            if data['error'] == 'La lecture des images n’est pas disponible sur ce serveur.':
+                raise DossierAIError('La reconnaissance des images n’est pas disponible sur ce serveur. Aucun envoi IA effectué. Fournissez un PDF contenant du texte ou activez le lecteur d’images.')
             raise DossierAIError('Un document est illisible ou protégé. Aucun envoi IA effectué.')
         # Do not silently omit pages then call the dossier complete.
         if data.get('warnings'):
@@ -38,6 +40,12 @@ def prepare(manifest):
         raise DossierAIError('Le parcours rapide accepte au maximum 24 000 caractères et 60 passages. Séparez ce dossier.')
     if not blocks:
         raise DossierAIError('Aucun texte lisible. Aucun envoi IA effectué.')
+    return blocks
+
+
+def prepare(manifest):
+    started = time.monotonic()
+    blocks = read_documents(manifest, started)
     remaining = 26 - (time.monotonic() - started)
     if remaining < 2:
         raise DossierAIError('Le délai de préparation est insuffisant pour lancer l’IA.')
