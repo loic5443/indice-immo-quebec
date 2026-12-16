@@ -29,6 +29,11 @@ def fixture():
 
 
 class DocumentWorkflowTests(unittest.TestCase):
+    def test_project_reference_and_target_budget_are_not_address_or_price(self):
+        source='Projet : ABC-321. Budget cible : 19 000 $ CAD.\nArmoires et pose    1 lot    500 $ CAD\nExclusions\nÉlectricité exclue.\n\nAcompte proposé : 20 % demandé.'
+        result=ground('renovation',{'candidates':[dict(field=k,value=v,block_id=0,quote=source) for k,v in [('project_address','ABC-321'),('quoted_cost','19 000 $ CAD')]]},[dict(id=0,text=source,document='x',location='p. 1',ocr=False)])
+        self.assertEqual({c['field'] for c in result['candidates']},{'materials','payment_terms','exclusions'})
+
     def test_page_label_requires_actual_text_on_same_page(self):
         blocks=[dict(id=0,document='offre.pdf',location='p. 1',ocr=False,text='Entreprise : Artisan Québec. Référence : ABCD.')]
         candidates=[dict(field=k,value=v,quote=q,block_id=0) for k,v,q in [

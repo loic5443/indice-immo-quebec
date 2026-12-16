@@ -86,7 +86,28 @@ def _renovation_sources(found, blocks):
     documents={}
     for b in blocks:
         documents.setdefault(b['document'],[]).append(b['text'])
+    # Reject an identifier in the address slot and a target budget in the
+    # price slot, even when both strings really occur on the cited page.
+    def unsuitable(c):
+        v=normalized(c['value']).rstrip('.')
+        if c['field']=='project_address':
+            return bool(re.fullmatch(r'[a-z]{1,8}[-/]\d+(?:[-/]\d+)*',v)) or any(
+                other['field']=='quote_reference' and normalized(other['value'])==v for other in found)
+        if c['field']=='quoted_cost':
+            t=normalized(' '.join(documents[c['document']]))
+            return bool(re.search(r'budget (?:cible|prévu|maximal)(?: déclaré| du client)?\s*:?\s*'+re.escape(v),t))
+        return False
+    found[:]=[c for c in found if not unsuitable(c)]
     patterns={
+        'municipality':r'municipalité\s*:\s*([^\n.;:]{2,85})',
+        'quote_reference':r'référence de soumission\s*:\s*([\w-]{3,50})',
+        'contractor':r'(?:^|[.;\n])\s*entreprise\s*:\s*([^\n.;:]{2,100})',
+        'valid_until':r'valide jusqu[’\x27]au\s+(\d{4}-\d{2}-\d{2})',
+        'duration':r'durée indicative\s*:\s*([^\n.;:]{2,80})',
+        'project_address':r'adresse des travaux\s*:\s*([^.;:]{4,150})\.',
+        'materials':r'(?m)^[ \t]*([^\n]{2,100}?)[ \t]{2,}\d+(?:[,.]\d+)?[ \t]+(?:lots?|unités?|heures?|m²)[ \t]+\d[\d ,.\u00a0\u202f]*\$',
+        'payment_terms':r'(acompte proposé\s*:\s*[^.\n]{5,240})',
+        'exclusions':r'(?:^|\n)[ \t]*Exclusions\s*:?\s*\n\s*([^\n]+(?:\n[ \t]*\S[^\n]*){0,3})',
         'client_reference':r'(?:^|[.;\n])\s*(?:nom du client|client)\s*:\s*([^\n.;:]{1,100})(?=[.;\n]|$)',
         'contractor_license':r'\blicence\s+RBQ\s*:\s*(\d{4}[- ]\d{4}[- ]\d{2})\b',
         'quoted_cost':r'total de la soumission\s+initiale\s*:\s*(\d[\d ,.\u00a0\u202f]*\$\s*(?:CAD)?)',
@@ -95,7 +116,9 @@ def _renovation_sources(found, blocks):
         for field,pattern in patterns.items():
             for m in re.finditer(pattern,b['text'],re.I):
                 v=m[1].strip()
-                if not meaningful(v) or len(found)>=40:continue
+                if not meaningful(v) or len(found)>=40 or len(v)>300 or len(m[0].strip())>600:continue
+                if field in {'municipality','quote_reference','contractor','valid_until','duration','project_address'} and any(c['field']==field and normalized(c['value']).rstrip('.')==normalized(v) for c in found):continue
+                if field=='payment_terms' and any(c['field']==field and c['document']==b['document'] and normalized(c['value']).rstrip('.') in normalized(v) for c in found):continue
                 if field=='client_reference' and (not any(c.isalpha() for c in v) or re.match(r'aucun|non (?:précisé|communiqué)|sans objet',v,re.I)):continue
                 if any(c['field']==field and c['document']==b['document'] and normalized(c['value'])==normalized(v) for c in found):continue
                 found.append(dict(field=field,value=v,quote=m[0].strip()[:600],document=b['document'],location=b['location'],ocr=b['ocr']))
