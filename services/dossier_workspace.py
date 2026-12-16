@@ -21,6 +21,10 @@ def _payload(result,label):
         raise DossierAIError('Dossier invalide.')
     data={k:deepcopy(v) for k,v in result.items() if k in {'profile','candidates','reviewed','selected','missing','conflicts','rejected','seconds','documents','usage'}}
     data['label']=label.strip()
+    names=result.get('source_documents',[])
+    if not isinstance(names,list) or len(names)>3 or any(not isinstance(v,str) or not 1<=len(v)<=80 for v in names):
+        raise DossierAIError('Sources du dossier invalides.')
+    data['source_documents']=list(dict.fromkeys(names))
     if type(data.get('reviewed')) is not bool:
         raise DossierAIError('Statut du dossier invalide.')
     for name in ('candidates','selected'):

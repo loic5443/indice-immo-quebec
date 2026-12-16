@@ -52,6 +52,7 @@ def prepare(manifest):
     result = request_ai(manifest['profile'], blocks, remaining)
     if not result['candidates']:
         raise DossierAIError('Aucun renseignement avec une source vérifiable n’a été repéré pour ce type de dossier. Aucun dossier n’a été produit.')
+    result['source_documents']=[doc['name'] for doc in manifest['documents']]
     pdf = report_pdf(result)
     result['seconds'] = round(time.monotonic() - started, 3)
     result['documents'] = len(manifest['documents'])

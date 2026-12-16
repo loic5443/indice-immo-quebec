@@ -364,7 +364,7 @@ h1, h2, h3 { color: #173b41 !important; letter-spacing: -.025em; }
 [data-testid="stSidebar"] .brand-mark { background: #155e63; color: #fff; border-radius: 14px; }
 .cenlio-kicker { font-size: .72rem; line-height: 1.6; font-weight: 750; letter-spacing: .13em; color: #277176; margin-bottom: 1rem; }
 .cenlio-hero { display: grid; grid-template-columns: 1.35fr 1fr; gap: 3rem; align-items: center; margin: .5rem 0 1.7rem; padding: 2.8rem 2.5rem; background: linear-gradient(135deg,#edf7f3,#f5f8fc); border: 1px solid #dae9e3; border-radius: 26px; }
-.cenlio-hero h1 { font-size: clamp(2rem,3.5vw,3.25rem); line-height: 1.12; font-weight: 750; margin: .6rem 0 1.2rem; }
+.cenlio-hero h1.hero-title { color: #123f49 !important; font-size: clamp(2rem,3.5vw,3.25rem); line-height: 1.12; font-weight: 750; margin: .6rem 0 1.2rem; }
 .cenlio-lead { color: #425d65; font-size: 1.07rem; line-height: 1.75; max-width: 38rem; }
 .cenlio-pills { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1.4rem; }
 .cenlio-pills span { background: #fff; border: 1px solid #cfe1db; border-radius: 24px; padding: .35rem .7rem; color: #275950; font-size: .74rem; font-weight: 650; }

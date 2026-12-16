@@ -7,7 +7,7 @@ from services.dossier_ai import PROFILES, DossierAIError, normalized, meaningful
 
 
 def groups(result):
-    by_document = {}
+    by_document = {name:[] for name in result.get('source_documents',[])}
     for i,c in enumerate(result['candidates']):
         by_document.setdefault(c['document'],[]).append(i)
     return by_document
@@ -96,7 +96,12 @@ def build_pdf(result):
            p(result.get('label','Dossier de travail')),
            p('Sélection vérifiée par l’utilisateur, sans validation indépendante par Cenlio.' if result.get('reviewed') else 'BROUILLON IA NON VÉRIFIÉ - à vérifier avant utilisation.'),
            p('Document préparatoire. Aucun formulaire officiel, permis, admissibilité ou conformité n’est confirmé.'),Spacer(1,12)]
-    stats=[['DOCUMENTS','CHAMPS À COMPLÉTER','VALEURS À DÉPARTAGER'],[str(len(groups(result))),str(len(missing)),str(len(result.get('conflicts',[])))]]
+    pending=len(missing)
+    conflicts=len(result.get('conflicts',[]))
+    if wide:
+        pending=sum(not any(c['field']==field and c['document']==name for c in items) for name in groups(result) for field in fields)
+        conflicts=sum(len({normalized(c['value']) for c in items if c['field']==field and c['document']==name})>1 for name in groups(result) for field in fields if field!='taxes')
+    stats=[['DOCUMENTS','CHAMPS À COMPLÉTER','VALEURS À DÉPARTAGER'],[str(len(groups(result))),str(pending),str(conflicts)]]
     table=Table([[p(v) for v in row] for row in stats],colWidths=[width/3]*3)
     table.setStyle(TableStyle([('BACKGROUND',(0,0),(-1,-1),colors.HexColor('#eef7f5')),('BOX',(0,0),(-1,-1),.5,colors.HexColor('#bad4cd')),('VALIGN',(0,0),(-1,-1),'TOP'),('TOPPADDING',(0,0),(-1,-1),9),('BOTTOMPADDING',(0,0),(-1,-1),9)]))
     story+=[table,Spacer(1,14)]

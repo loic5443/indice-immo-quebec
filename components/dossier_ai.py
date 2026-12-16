@@ -32,7 +32,10 @@ def _show_examples():
                 if case and case['status'] == 'prepared':
                     st.subheader('Résultat du test réel sur ces documents fictifs')
                     st.write(f"Brouillon obtenu en {case['seconds']:.2f} secondes de traitement serveur, lecture et PDF compris. Ce résultat reste à vérifier; ce n’est pas un délai garanti pour vos documents.")
-                    st.caption('Essai réalisé le '+live_report['started_at'][:10]+'. Afficher ce résultat ne lance pas de nouvel appel IA.')
+                    from datetime import datetime
+                    from zoneinfo import ZoneInfo
+                    day=datetime.fromisoformat(live_report['started_at']).astimezone(ZoneInfo('America/Toronto')).date().isoformat()
+                    st.caption('Essai réalisé le '+day+' (heure du Québec). Afficher ce résultat ne lance pas de nouvel appel IA.')
                     usage = case['result'].get('usage',{})
                     if usage.get('total_tokens'):
                         st.write(f"Consommation mesurée : {usage['total_tokens']} unités de texte, entrée et sortie comprises.")

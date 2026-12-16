@@ -95,7 +95,8 @@ def ground(profile, answer, blocks):
         if not isinstance(field, str) or field not in PROFILES[profile]['fields'] or not block or not isinstance(value, str) or not isinstance(quote, str) or not 1 <= len(value.strip()) <= 300 or not 1 <= len(quote.strip()) <= 600:
             rejected += 1
             continue
-        if not meaningful(value) or normalized(value) not in normalized(quote):
+        absence_number=field in {'contractor_license','business_number'} and bool(re.search(r'\baucun\b|\babsent\b|\bnon fourni\b|\bnon indiqué\b',normalized(value)))
+        if not meaningful(value) or absence_number or normalized(value) not in normalized(quote):
             rejected += 1
             continue
         if normalized(quote) not in normalized(block['text']):
@@ -222,7 +223,9 @@ def review(result, choices, corrections=None):
     reviewed = []
     for field in fields:
         index = choices.get(field)
-        if index is not None:
+        multiple=draft['profile']=='renovation' and field in {'materials','exclusions','work_description'}
+        indices=index if multiple and isinstance(index,list) else ([] if index is None else [index])
+        for index in indices:
             if type(index) is not int or not 0 <= index < len(draft['candidates']) or draft['candidates'][index]['field'] != field:
                 raise DossierAIError('Choix de renseignement invalide.')
             reviewed.append(dict(draft['candidates'][index], origin='document'))

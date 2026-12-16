@@ -86,7 +86,17 @@ def _results(user,path):
         else:
             for n,field in enumerate(PROFILES[profile]['fields']):
                 previous=next((v for v in result.get('selected',[]) if v['field']==field),None)
-                selections[field],corrections[field]=_field(result,field,range(len(result['candidates'])),key+'_'+field,previous)
+                if profile=='renovation' and field in {'materials','exclusions','work_description'}:
+                    matching=[i for i,c in enumerate(result['candidates']) if c['field']==field]
+                    retained=[v['value'] for v in result.get('selected',[]) if v['field']==field and v.get('origin')!='manual']
+                    defaults=[i for i in matching if result['candidates'][i]['value'] in retained] if result.get('reviewed') else matching
+                    selections[field]=st.multiselect(PROFILES[profile]['fields'][field],matching,default=defaults,format_func=lambda i:result['candidates'][i]['value'],key=key+'_'+field+'_multi')
+                    with st.expander('Sources et correction — '+PROFILES[profile]['fields'][field]):
+                        for i in matching:
+                            c=result['candidates'][i];st.text(c['document']+' · '+c['location']+' : '+c['quote'])
+                        corrections[field]=st.text_input('Remplacer ces lignes',value=previous.get('value','') if previous and previous.get('origin')=='manual' else '',max_chars=300,key=key+'_'+field+'_manual')
+                else:
+                    selections[field],corrections[field]=_field(result,field,range(len(result['candidates'])),key+'_'+field,previous)
         checked=st.checkbox('J’ai vérifié les valeurs retenues et les éléments qui restent à compléter.',key=key+'_checked')
         if st.form_submit_button('Préparer mon PDF vérifié',type='primary'):
             if not checked:

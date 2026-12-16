@@ -29,6 +29,24 @@ def fixture():
 
 
 class DocumentWorkflowTests(unittest.TestCase):
+    def test_renovation_preserves_multiple_work_lines_and_absent_licence(self):
+        blocks=[{'id':0,'document':'soumission.pdf','location':'p. 1','ocr':False,'text':'Armoires et pose. Peinture. Aucun numéro de licence réel.'}]
+        result=ground('renovation',{'candidates':[{'field':field,'value':value,'quote':value,'block_id':0} for field,value in [('materials','Armoires et pose'),('materials','Peinture'),('contractor_license','Aucun numéro de licence réel')]]},blocks)
+        self.assertIn('contractor_license',result['missing'])
+        selected=review(result,{'materials':[0,1]})
+        self.assertEqual([c['value'] for c in selected['selected']],['Armoires et pose','Peinture'])
+        with self.assertRaises(DossierAIError):review(result,{'materials':[True]})
+
+    def test_source_without_extracted_values_stays_visible(self):
+        result=fixture()
+        result['source_documents']=['facture-A.pdf','facture-B.pdf','sans-valeur.pdf']
+        rows=expense_rows(result)
+        self.assertEqual(len(rows),3)
+        self.assertEqual(rows[-1]['Document'],'sans-valeur.pdf')
+        self.assertEqual(rows[-1]['Total et devise indiqués'],'')
+        selected=review_documents(result,{}, {'sans-valeur.pdf':{'total':'100 $ CAD'}})
+        self.assertEqual(expense_rows(selected)[-1]['Total et devise indiqués'],'100 $ CAD')
+
     def test_absence_is_not_a_completed_field_and_documents_stay_separate(self):
         result=fixture()
         self.assertIn('project_reference',result['missing'])
