@@ -14,6 +14,22 @@ def response(status=200, finish='stop', content=None):
 
 
 class GroqProviderTests(unittest.TestCase):
+    def test_schema_generation_failure_gets_only_one_same_provider_retry(self):
+        failed=response(status=400)
+        failed.json.return_value={'error':{'code':'json_validate_failed','failed_generation':'private-document-text'}}
+        post=Mock(side_effect=[failed,response()])
+        self.assertTrue(request_ai('expenses',BLOCKS,10,ENV,post)['candidates'])
+        self.assertEqual(post.call_count,2)
+        self.assertTrue(all(c.args[0]=='https://api.groq.com/openai/v1/chat/completions' for c in post.call_args_list))
+        self.assertLessEqual(post.call_args.kwargs['timeout'],10)
+        post=Mock(return_value=failed)
+        with self.assertRaises(DossierAIError) as error:request_ai('expenses',BLOCKS,10,ENV,post)
+        self.assertEqual(post.call_count,2)
+        self.assertNotIn('private-document-text',str(error.exception))
+        post=Mock(return_value=response(status=400))
+        with self.assertRaises(DossierAIError):request_ai('expenses',BLOCKS,10,ENV,post)
+        self.assertEqual(post.call_count,1)
+
     def test_requires_free_plan_confirmation_key_and_supported_model(self):
         self.assertTrue(configured(ENV))
         for key,value in [('GROQ_API_KEY',''), ('CENLIO_GROQ_FREE_PLAN_CONFIRMED','0'), ('CENLIO_DOCUMENT_AI_ENABLED','0'), ('CENLIO_DOCUMENT_AI_MODEL','other'), ('CENLIO_DOCUMENT_AI_PROVIDER','unknown')]:

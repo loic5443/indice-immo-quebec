@@ -2,6 +2,7 @@
 import json
 import os
 import re
+import time
 from html import escape
 from io import BytesIO
 
@@ -193,9 +194,19 @@ def request_ai(profile, blocks, timeout, env=None, post=None, diagnostics=None):
         import requests
         post = requests.post
     try:
+        api_started=time.monotonic()
         response = post(endpoint,
                         headers={'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json'},
                         json=payload, timeout=max(.1, min(18, timeout)), allow_redirects=False)
+        if groq and response.status_code==400:
+            # Retry one schema-generation failure only, within the SAME worker
+            # deadline. Never retry quota, auth, configuration or paid providers.
+            try:code=response.json().get('error',{}).get('code')
+            except (ValueError,TypeError,AttributeError):code=None
+            remaining=timeout-(time.monotonic()-api_started)
+            if code in {'json_validate_failed','tool_use_failed'} and remaining>=2:
+                response=post(endpoint,headers={'Authorization':'Bearer '+key,'Content-Type':'application/json'},
+                              json=payload,timeout=min(18,remaining),allow_redirects=False)
         if groq and response.status_code == 429:
             raise DossierAIError('Le quota gratuit Groq est atteint ou temporairement limité. Aucun service payant de secours n’est appelé. Réessayez plus tard.')
         if response.status_code != 200 or len(response.content) > 1000000:
