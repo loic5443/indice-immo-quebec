@@ -34,6 +34,12 @@ class DocumentWorkflowTests(unittest.TestCase):
         result=ground('renovation',{'candidates':[dict(field=k,value=v,block_id=0,quote=source) for k,v in [('project_address','ABC-321'),('quoted_cost','19 000 $ CAD')]]},[dict(id=0,text=source,document='x',location='p. 1',ocr=False)])
         self.assertEqual({c['field'] for c in result['candidates']},{'materials','payment_terms','exclusions'})
 
+    def test_trailing_periods_are_not_separate_choices(self):
+        source='Client : Projet A. Début souhaité : 2027-02-08. Total de la soumission initiale : 300 $ CAD, taxes incluses.'
+        r=ground('renovation',{'candidates':[dict(field=k,value=v,block_id=0,quote=source) for k,v in [('client_reference','Projet A.'),('planned_date','2027-02-08.'),('quoted_cost','300 $ CAD, taxes incluses.')]]},[dict(id=0,text=source,document='x',location='p. 1',ocr=False)])
+        self.assertEqual(r['conflicts'],[])
+        self.assertEqual(len(r['candidates']),3)
+
     def test_page_label_requires_actual_text_on_same_page(self):
         blocks=[dict(id=0,document='offre.pdf',location='p. 1',ocr=False,text='Entreprise : Artisan Québec. Référence : ABCD.')]
         candidates=[dict(field=k,value=v,quote=q,block_id=0) for k,v,q in [

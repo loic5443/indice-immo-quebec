@@ -86,10 +86,19 @@ def _renovation_sources(found, blocks):
     documents={}
     for b in blocks:
         documents.setdefault(b['document'],[]).append(b['text'])
+    # Normalise presentation only. Preserve the full verbatim tax wording in
+    # the evidence. Treat the quote ID as a client only if explicitly labelled.
+    for c in found:
+        if c['field'] in {'planned_date','client_reference','municipality','project_address','valid_until','duration','quote_reference'}:
+            c['value']=c['value'].rstrip('.').strip() or c['value']
+        if c['field']=='quoted_cost':
+            c['value']=re.sub(r',?\s+taxes incluses\.?$', '', c['value'],flags=re.I).rstrip('.') or c['value']
     # Reject an identifier in the address slot and a target budget in the
     # price slot, even when both strings really occur on the cited page.
     def unsuitable(c):
         v=normalized(c['value']).rstrip('.')
+        if c['field']=='client_reference' and not re.search(r'\bclient\s*:\s*'+re.escape(v),normalized(c['quote'])):
+            return any(other['field']=='quote_reference' and normalized(other['value'])==v for other in found) or bool(re.search(r'\b(?:projet|soumission|référence)\s*:\s*'+re.escape(v),normalized(' '.join(documents[c['document']]))))
         if c['field']=='project_address':
             return bool(re.fullmatch(r'[a-z]{1,8}[-/]\d+(?:[-/]\d+)*',v)) or any(
                 other['field']=='quote_reference' and normalized(other['value'])==v for other in found)
