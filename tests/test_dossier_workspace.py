@@ -1,0 +1,130 @@
+from contextlib import closing
+from copy import deepcopy
+import csv
+from io import BytesIO,StringIO
+import json
+import os
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+from pypdf import PdfReader
+from data.database import initialize_database,create_user
+from repositories.sqlite_repository import SQLiteRepository
+from services.dossier_ai import ground,review,report_pdf,DossierAIError
+from services.dossier_presentation import groups,suggested_choice,review_documents,expense_rows,csv_export
+from services import dossier_workspace as store
+
+
+def fixture():
+    blocks=[{'id':i,'document':name,'location':'p. 1','text':text,'ocr':False} for i,(name,text) in enumerate([
+        ('facture-A.pdf','Fournisseur : Alpha\nTotal : 125,00 $ CAD\nProjet : NON INDIQUÉ'),
+        ('facture-B.pdf','Fournisseur : Beta\nTotal : 250,00 $ CAD')])]
+    candidates=[]
+    for i,name,value in [(0,'Alpha','125,00 $ CAD'),(1,'Beta','250,00 $ CAD')]:
+        candidates += [{'field':'supplier','value':name,'quote':'Fournisseur : '+name,'block_id':i},
+                       {'field':'total','value':value,'quote':'Total : '+value,'block_id':i}]
+    candidates.append({'field':'project_reference','value':'NON INDIQUÉ','quote':'Projet : NON INDIQUÉ','block_id':0})
+    return ground('expenses',{'candidates':candidates},blocks)
+
+
+class DocumentWorkflowTests(unittest.TestCase):
+    def test_absence_is_not_a_completed_field_and_documents_stay_separate(self):
+        result=fixture()
+        self.assertIn('project_reference',result['missing'])
+        rows=expense_rows(result)
+        self.assertEqual([r['Total et devise indiqués'] for r in rows],['125,00 $ CAD','250,00 $ CAD'])
+        self.assertEqual(rows[0]['Projet ou référence'],'')
+        self.assertIsNone(suggested_choice(result,'total'))
+        self.assertEqual(suggested_choice(result,'total',groups(result)['facture-A.pdf']),1)
+
+    def test_review_cannot_select_a_value_from_another_invoice(self):
+        result=fixture()
+        with self.assertRaises(DossierAIError):review_documents(result,{'facture-A.pdf':{'total':3}})
+        selected=review_documents(result,{'facture-A.pdf':{'total':1},'facture-B.pdf':{'total':3}})
+        self.assertEqual(len(selected['selected']),2)
+        self.assertFalse(result['reviewed'])
+
+    def test_csv_preserves_rows_and_neutralizes_spreadsheet_formulas(self):
+        result=fixture()
+        result['candidates'][0]['value']='=HYPERLINK("https://example.invalid")'
+        rows=list(csv.DictReader(StringIO(csv_export(result).decode('utf-8-sig')),delimiter=';'))
+        self.assertEqual(len(rows),2)
+        self.assertTrue(rows[0]['Fournisseur'].startswith("'="))
+        self.assertEqual(rows[1]['Total et devise indiqués'],'250,00 $ CAD')
+
+    def test_source_check_keeps_both_email_choices_without_inventing_sources(self):
+        blocks=[{'id':0,'document':'presentation.pdf','location':'p. 1','ocr':False,'text':'Courriel : accueil@exemple.invalid'},
+                {'id':1,'document':'offre.pdf','location':'p. 2','ocr':False,'text':'Courriel : projets@exemple.invalid'}]
+        result=ground('supplier',{'candidates':[{'field':'email','value':'accueil@exemple.invalid','quote':'Courriel : accueil@exemple.invalid','block_id':0}]},blocks)
+        self.assertEqual(len(result['candidates']),2)
+        self.assertIn('email',result['conflicts'])
+        self.assertEqual(result['candidates'][1]['document'],'offre.pdf')
+        self.assertIsNone(suggested_choice(result,'email'))
+
+    def test_professional_pdf_has_per_invoice_rows_and_source_appendix(self):
+        data=report_pdf(fixture())
+        text='\n'.join(p.extract_text() for p in PdfReader(BytesIO(data)).pages)
+        for marker in ('Un justificatif par ligne','facture-A.pdf','facture-B.pdf','125,00 $ CAD','250,00 $ CAD','Sources et extraits','BROUILLON IA NON'):
+            self.assertIn(marker,text)
+
+
+class WorkspacePrivacyTests(unittest.TestCase):
+    def setUp(self):
+        self.temp=tempfile.TemporaryDirectory()
+        self.path=Path(self.temp.name)/'test.db';initialize_database(self.path)
+        for name in ('alpha','beta'):create_user(name,name+'@example.org','Password-123456!',self.path)
+        self.a=SQLiteRepository(self.path).get_user_by_email('alpha@example.org')['id']
+        self.b=SQLiteRepository(self.path).get_user_by_email('beta@example.org')['id']
+        self.env=patch.dict(os.environ,{'CENLIO_DOCUMENT_AI_PILOT_EMAILS':'alpha@example.org,beta@example.org'})
+        self.env.start()
+
+    def tearDown(self):self.env.stop();self.temp.cleanup()
+
+    def test_saved_dossiers_are_isolated_and_double_click_does_not_duplicate(self):
+        result=fixture()
+        with self.assertRaises(DossierAIError):store.save(self.a,self.path,'Test',result)
+        identifier=store.save(self.a,self.path,'Test',result,consent=True)
+        self.assertEqual(store.save(self.a,self.path,'Test',result,consent=True),identifier)
+        self.assertEqual(len(store.list_dossiers(self.a,self.path)),1)
+        self.assertEqual(store.list_dossiers(self.b,self.path),[])
+        with self.assertRaises(DossierAIError):store.load(self.b,self.path,identifier)
+        self.assertFalse(store.delete(self.b,self.path,identifier))
+        with self.assertRaises(DossierAIError):store.save(self.b,self.path,'Changed',result,consent=True,dossier_id=identifier,expected_version=1)
+
+    def test_updates_require_current_version_and_do_not_store_unknown_material(self):
+        result=fixture();result['unrelated_credential']='never-store'
+        result['usage']={'total_tokens':123,'unrelated_credential':'never-store'}
+        identifier=store.save(self.a,self.path,'Test',result,consent=True)
+        row=store.load(self.a,self.path,identifier)
+        self.assertNotIn('never-store',json.dumps(row))
+        store.save(self.a,self.path,'Revised',row['result'],consent=True,dossier_id=identifier,expected_version=1)
+        with self.assertRaises(DossierAIError):store.save(self.a,self.path,'Old',row['result'],consent=True,dossier_id=identifier,expected_version=1)
+        self.assertEqual(store.load(self.a,self.path,identifier)['version'],2)
+
+    def test_export_and_account_deletion_include_only_owned_records(self):
+        from services.privacy_service import export_user_data,delete_account
+        store.save(self.a,self.path,'Test',fixture(),consent=True)
+        self.assertEqual(len(json.loads(export_user_data(self.a,self.path))['document_ai_dossiers']),1)
+        self.assertEqual(json.loads(export_user_data(self.b,self.path))['document_ai_dossiers'],[])
+        self.assertTrue(delete_account(self.a,self.path))
+        with closing(SQLiteRepository(self.path)._connect()) as db:
+            self.assertEqual(db.execute('SELECT COUNT(*) FROM document_ai_dossiers').fetchone()[0],0)
+
+    def test_review_save_and_reopen_ui_do_not_call_the_provider_again(self):
+        from streamlit.testing.v1 import AppTest
+        script=f"from pathlib import Path\nfrom components.dossier_workflow import _results\n_results({{'id':{self.a}}},Path({str(self.path)!r}))"
+        app=AppTest.from_string(script).run(timeout=20)
+        app.session_state['dossier_ai_output']={'result':fixture(),'pdf':report_pdf(fixture())}
+        app.session_state['dossier_ai_label']='Factures test'
+        app.run(timeout=20)
+        self.assertEqual(list(app.exception),[])
+        next(c for c in app.checkbox if c.label.startswith('J’ai vérifié')).set_value(True)
+        next(b for b in app.button if b.label=='Préparer mon PDF vérifié').click().run(timeout=20)
+        self.assertEqual(list(app.exception),[])
+        selected=app.session_state['dossier_ai_selected']
+        self.assertEqual([r['Total et devise indiqués'] for r in expense_rows(selected)],['125,00 $ CAD','250,00 $ CAD'])
+        next(c for c in app.checkbox if c.label.startswith('Conserver ce dossier')).set_value(True).run(timeout=20)
+        next(b for b in app.button if b.label=='Enregistrer dans mes dossiers').click().run(timeout=20)
+        self.assertEqual(list(app.exception),[])
+        self.assertEqual(len(store.list_dossiers(self.a,self.path)),1)

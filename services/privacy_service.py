@@ -15,10 +15,11 @@ def export_user_data(user_id, database_path):
         business = [dict(item) for item in connection.execute("SELECT * FROM business_requests WHERE user_id=? ORDER BY id", (user_id,))]
         transitions = [dict(item) for item in connection.execute('SELECT * FROM transition_dossiers WHERE user_id=? AND deleted=0 ORDER BY id', (user_id,))]
         ai_attempts = [dict(item) for item in connection.execute('SELECT profile,started_at,status,seconds,consent_version FROM document_ai_attempts WHERE user_id=? ORDER BY id', (user_id,))]
+        ai_dossiers = [dict(item) for item in connection.execute('SELECT * FROM document_ai_dossiers WHERE user_id=? ORDER BY id',(user_id,))]
     from services.creator_service import dashboard
     creator = dashboard(user_id,database_path,'live')
     criteria = json.loads(row[0]) if row else {}
-    return json.dumps({"profile":user,"analyses":list_analyses(user_id,database_path),"investment_criteria":criteria,"tool_allowances":allowances,"business_requests":business,"transition_dossiers":transitions,"document_ai_attempts":ai_attempts,"referral":dict(referral) if referral else None,"creator":creator}, ensure_ascii=False, indent=2)
+    return json.dumps({"profile":user,"analyses":list_analyses(user_id,database_path),"investment_criteria":criteria,"tool_allowances":allowances,"business_requests":business,"transition_dossiers":transitions,"document_ai_attempts":ai_attempts,"document_ai_dossiers":ai_dossiers,"referral":dict(referral) if referral else None,"creator":creator}, ensure_ascii=False, indent=2)
 
 def delete_account(user_id, database_path):
     repository=SQLiteRepository(database_path)

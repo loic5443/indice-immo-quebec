@@ -356,3 +356,46 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
     .cenlio-readable-table td { border: 0; padding: .55rem .8rem; }
     .cenlio-readable-table td::before { content: attr(data-label); display: block; font-size: .8rem; font-weight: 600; color: #536174; margin-bottom: .15rem; }
 }
+/* Cenlio document workspace: consistent surfaces, readable controls, no remote fonts. */
+.stApp { background: #f7f9fa !important; color: #172e35 !important; }
+[data-testid="stMainBlockContainer"] { max-width: 1160px; padding-top: 2rem; }
+h1, h2, h3 { color: #173b41 !important; letter-spacing: -.025em; }
+[data-testid="stSidebar"] { background: #fff !important; border-right: 1px solid #dce7e6; }
+[data-testid="stSidebar"] .brand-mark { background: #155e63; color: #fff; border-radius: 14px; }
+.cenlio-kicker { font-size: .72rem; line-height: 1.6; font-weight: 750; letter-spacing: .13em; color: #277176; margin-bottom: 1rem; }
+.cenlio-hero { display: grid; grid-template-columns: 1.35fr 1fr; gap: 3rem; align-items: center; margin: .5rem 0 1.7rem; padding: 2.8rem 2.5rem; background: linear-gradient(135deg,#edf7f3,#f5f8fc); border: 1px solid #dae9e3; border-radius: 26px; }
+.cenlio-hero h1 { font-size: clamp(2rem,3.5vw,3.25rem); line-height: 1.12; font-weight: 750; margin: .6rem 0 1.2rem; }
+.cenlio-lead { color: #425d65; font-size: 1.07rem; line-height: 1.75; max-width: 38rem; }
+.cenlio-pills { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1.4rem; }
+.cenlio-pills span { background: #fff; border: 1px solid #cfe1db; border-radius: 24px; padding: .35rem .7rem; color: #275950; font-size: .74rem; font-weight: 650; }
+.cenlio-preview { background: #fff; border: 1px solid #d8e5e1; border-radius: 18px; padding: 1.6rem; box-shadow: 0 14px 38px rgba(28,67,59,.08); transform: rotate(1deg); }
+.cenlio-preview h2 { font-size: 1.3rem; margin-bottom: 1.4rem; }
+.cenlio-preview-row { padding: .9rem 0; border-top: 1px solid #e5ecea; }
+.cenlio-preview-row span,.cenlio-preview-row strong { display: block; }
+.cenlio-preview-row span { color: #60727a; font-size: .8rem; margin-bottom: .3rem; }
+.cenlio-preview-row strong { color: #24675a; font-size: .88rem; font-weight: 650; }
+.cenlio-preview-row:nth-of-type(2) strong { color: #96600f; }
+.cenlio-preview-note { color: #708088; font-size: .7rem; margin: 1.25rem 0 0; }
+.cenlio-steps { display: flex; flex-wrap: wrap; gap: 1rem 2rem; align-items: center; padding: 1.15rem 0 1.8rem; margin: .5rem 0; border-bottom: 1px solid #dae6e3; }
+.cenlio-steps span { color: #43616a; font-size: .88rem; display: flex; align-items: center; gap: .55rem; }
+.cenlio-steps b { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; background: #dff0e8; color: #185b51; border-radius: 50%; font-size: .8rem; }
+[data-testid="stButton"] button[kind="primary"], [data-testid="stFormSubmitButton"] button[kind="primary"], [data-testid="stDownloadButton"] button[kind="primary"], button[data-testid="stBaseButton-primary"] { background: #155e63 !important; color: #fff !important; border-color: #155e63 !important; }
+[data-testid="stButton"] button[kind="primary"] *, [data-testid="stFormSubmitButton"] button[kind="primary"] *, [data-testid="stDownloadButton"] button[kind="primary"] *, button[data-testid="stBaseButton-primary"] * { color: #fff !important; -webkit-text-fill-color: #fff; }
+[data-testid="stButton"] button:not([kind="primary"]), [data-testid="stDownloadButton"] button:not([kind="primary"]) { border-color: #b9cecb; color: #20565e; border-radius: 10px; }
+[data-testid="stFileUploader"] { background: #fff; border: 1px dashed #9abfb6; border-radius: 14px; padding: .7rem; }
+[data-testid="stFileUploaderDropzone"] { background: #f0f7f4; color: #173b41; }
+[data-testid="stTextInput"] input, [data-testid="stTextArea"] textarea { border-color: #b7c9c7; border-radius: 9px; }
+[data-testid="stVerticalBlockBorderWrapper"] { border-color: #dce7e4 !important; border-radius: 14px; }
+button[role="tab"] { color: #42636c !important; }
+button[role="tab"][aria-selected="true"] { color: #145e63 !important; border-color: #145e63 !important; font-weight: 700; }
+button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible { outline-color: #237c78 !important; }
+@media (max-width: 760px) {
+ .cenlio-hero { display: block; padding: 1.7rem 1.3rem; gap: 0; border-radius: 18px; }
+ .cenlio-hero h1 { font-size: 2.1rem; }
+ .cenlio-lead { font-size: 1rem; line-height: 1.65; }
+ .cenlio-preview { display: none; }
+ .cenlio-pills span { font-size: .7rem; }
+ .cenlio-steps { gap: .8rem 1rem; padding-bottom: 1.1rem; }
+ .cenlio-steps span { font-size: .8rem; }
+ [data-testid="stMainBlockContainer"] { padding: 1rem 1rem 2rem; }
+}

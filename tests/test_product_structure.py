@@ -1,4 +1,4 @@
-"""Regression checks for the five-destination product structure and dossier messaging."""
+"""Regression checks for the document-first navigation and dossier messaging."""
 
 import unittest
 from pathlib import Path
@@ -7,8 +7,8 @@ from components.sidebar import PAGE_ALIASES, PRIMARY_PAGES
 
 
 class ProductStructureTests(unittest.TestCase):
-    def test_primary_navigation_is_limited_to_the_five_product_destinations(self):
-        self.assertEqual(PRIMARY_PAGES, ["Accueil", "Analyser", "Mes propriétés", "Marché", "Premium"])
+    def test_primary_navigation_is_limited_to_document_destinations(self):
+        self.assertEqual(PRIMARY_PAGES, ["Accueil", "Dossiers IA", "Dossiers professionnels"])
         self.assertEqual(PAGE_ALIASES["Analyse immobilière"], "Analyser")
         self.assertEqual(PAGE_ALIASES["Mes analyses"], "Mes propriétés")
 
@@ -18,7 +18,9 @@ class ProductStructureTests(unittest.TestCase):
         app = AppTest.from_string("import components.sidebar as page\npage.show_sidebar()").run(timeout=20)
         self.assertEqual(app.radio(key="primary_navigation").options, PRIMARY_PAGES)
         self.assertIn("👤 Se connecter et alertes", [button.label for button in app.button])
-        app.radio(key="primary_navigation").set_value("Analyser").run(timeout=20)
+        app.radio(key="primary_navigation").set_value("Dossiers IA").run(timeout=20)
+        self.assertEqual(app.session_state["main_navigation"], "Dossiers IA")
+        app.button(key="legacy_navigation_Analyser").click().run(timeout=20)
         self.assertEqual(app.session_state["main_navigation"], "Analyser")
 
     def test_secondary_page_does_not_trap_the_previously_selected_primary_page(self):

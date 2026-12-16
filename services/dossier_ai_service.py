@@ -43,12 +43,17 @@ def prepare(actor, path, profile, documents, consent=False, env=None, runner=Non
     if not isinstance(documents, list) or not 1 <= len(documents) <= 3:
         raise DossierAIError('Le parcours rapide accepte de un à trois documents.')
     total = 0
+    names=set()
     for doc in documents:
         if not isinstance(doc, dict) or not isinstance(doc.get('name'), str) or not isinstance(doc.get('content'), bytes):
             raise DossierAIError('Document invalide.')
         if Path(doc['name']).suffix.lower() not in {'.pdf', '.txt', '.docx', '.png', '.jpg', '.jpeg'} or not 0 < len(doc['content']) <= 4*1024*1024:
             raise DossierAIError('PDF, texte, DOCX ou PNG/JPG uniquement, maximum 4 Mo par document.')
         total += len(doc['content'])
+        name=re.sub(r'[\x00-\x1f]','',re.split(r'[/\\]',doc['name'])[-1])[:80].casefold()
+        if name in names:
+            raise DossierAIError('Deux fichiers portent le même nom. Renommez-les pour garder leurs renseignements séparés.')
+        names.add(name)
     if total > 8*1024*1024:
         raise DossierAIError('Maximum 8 Mo par préparation.')
     if not LOCK.acquire(blocking=False):

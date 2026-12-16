@@ -144,6 +144,15 @@ class PreparationTests(unittest.TestCase):
         with closing(SQLiteRepository(self.path)._connect()) as db:
             self.assertEqual(db.execute('SELECT COUNT(*) FROM document_ai_attempts').fetchone()[0], 0)
 
+    def test_duplicate_source_names_rejected_before_provider_or_quota(self):
+        runner=Mock()
+        for names in [('folder/a.pdf','A.PDF'),('x'*80+'a.pdf','x'*80+'b.pdf')]:
+            with self.assertRaises(DossierAIError):
+                prepare(self.user,self.path,'expenses',[{'name':name,'content':b'fixture'} for name in names],True,self.env,runner)
+        runner.assert_not_called()
+        with closing(SQLiteRepository(self.path)._connect()) as db:
+            self.assertEqual(db.execute('SELECT COUNT(*) FROM document_ai_attempts').fetchone()[0],0)
+
     def test_worker_reads_real_file_before_mocked_provider_and_renders_pdf(self):
         from services.dossier_ai_worker import prepare as worker_prepare
         target = Path(self.folder.name)/'fictif.txt'

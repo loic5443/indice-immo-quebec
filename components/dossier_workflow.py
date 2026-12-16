@@ -1,0 +1,206 @@
+"""A short document-to-report workflow with explicit review and opt-in storage."""
+import hashlib
+import os
+import streamlit as st
+from components.sidebar import go_to
+from services.dossier_ai import PROFILES,DossierAIError,provider_details,review,report_pdf
+from services.dossier_ai_service import prepare
+from services.dossier_presentation import groups,suggested_choice,review_documents,csv_export,expense_rows
+from services import dossier_workspace as workspace
+
+LABELS={'renovation':'Travaux et rénovation','expenses':'Factures et reçus','supplier':'Fiche fournisseur'}
+
+
+def _account(signup=False):
+    st.session_state['return_to_tool_after_auth']='Dossiers IA'
+    if signup:st.session_state['account_entry_tab']='Créer un compte'
+    go_to('Mon compte')
+
+
+def _batch(profile,provider,files):
+    digest=hashlib.sha256((profile+'|'+provider['id']+'|'+os.environ.get('CENLIO_DOCUMENT_AI_MODEL','')).encode())
+    for file in files:
+        digest.update(file.name.encode());digest.update(file.getvalue())
+    return digest.hexdigest()
+
+
+def _field(result,field,indices,key,previous=None):
+    matching=[i for i in indices if result['candidates'][i]['field']==field]
+    default=suggested_choice(result,field,indices)
+    if result.get('reviewed') and previous is None:default=None
+    if previous:
+        default=next((i for i in matching if result['candidates'][i]['value']==previous.get('value')),default)
+    label=PROFILES[result['profile']]['fields'][field]
+    if matching:
+        options=[None]+matching
+        chosen=st.selectbox(label,options,index=options.index(default) if default in options else 0,
+                            format_func=lambda i:'À compléter / non confirmé' if i is None else result['candidates'][i]['value'],key=key+'_choice')
+        with st.expander('Source et correction — '+label):
+            for i in matching:
+                c=result['candidates'][i]
+                st.text(c['document']+' · '+c['location']+' : '+c['quote'])
+                if c.get('found_by')=='text_check':st.caption('Courriel repéré dans le texte : vérifiez à qui il appartient.')
+            correction=st.text_input('Remplacer cette valeur',value=previous.get('value','') if previous and previous.get('origin')=='manual' else '',max_chars=300,key=key+'_manual')
+        return chosen,correction
+    correction=st.text_input(label+' — à compléter',value=previous.get('value','') if previous else '',max_chars=300,key=key+'_manual')
+    return None,correction
+
+
+def _results(user,path):
+    output=st.session_state.get('dossier_ai_output')
+    if not output:return
+    result=output['result']
+    profile=result['profile']
+    run=st.session_state.get('dossier_ai_run',0)
+    key=f'dossier_ai_review_{user["id"]}_{run}'
+    st.markdown('### 2. Vérifiez ce que Cenlio a trouvé')
+    a,b,c=st.columns(3)
+    a.metric('Documents',len(groups(result)))
+    b.metric('Champs proposés',len({v['field'] for v in result['candidates']}))
+    c.metric('Traitement',f"{result.get('seconds',0):.1f} s")
+    st.caption('Les valeurs uniques sont préremplies. Les valeurs différentes restent à départager. Vérifiez les sources avant de confirmer.')
+    if result.get('rejected'):st.caption(f"{result['rejected']} proposition(s) sans preuve suffisante ont été écartées.")
+    st.download_button('Voir le brouillon PDF',output['pdf'],'Cenlio-brouillon.pdf','application/pdf',key=key+'_draft')
+    selections,corrections={},{}
+    with st.form(key):
+        if profile=='expenses':
+            for n,(document,indices) in enumerate(groups(result).items()):
+                st.subheader(document)
+                st.caption('Les chiffres de cette pièce restent séparés des autres factures.')
+                choices,edits={},{}
+                for field in PROFILES[profile]['fields']:
+                    previous=next((v for v in result.get('selected',[]) if v['field']==field and v['document']==document),None)
+                    if field=='taxes':
+                        tax_indices=[i for i in indices if result['candidates'][i]['field']==field]
+                        previous_taxes=[v for v in result.get('selected',[]) if v['field']=='taxes' and v['document']==document]
+                        defaults=[i for i in tax_indices if any(v['value']==result['candidates'][i]['value'] for v in previous_taxes)] if result.get('reviewed') else tax_indices
+                        chosen=st.multiselect('Lignes de taxes à retenir',tax_indices,default=defaults,
+                                              format_func=lambda i:result['candidates'][i]['value'],key=key+f'_{n}_taxes')
+                        choices[field]=chosen
+                        with st.expander('Sources des taxes'):
+                            for i in tax_indices:st.text(result['candidates'][i]['quote'])
+                            edits[field]=st.text_input('Ou corriger les taxes',value=next((v['value'] for v in previous_taxes if v.get('origin')=='manual'),''),max_chars=300,key=key+f'_{n}_taxmanual')
+                    else:
+                        choices[field],edits[field]=_field(result,field,indices,key+f'_{n}_{field}',previous)
+                selections[document]=choices;corrections[document]=edits
+        else:
+            for n,field in enumerate(PROFILES[profile]['fields']):
+                previous=next((v for v in result.get('selected',[]) if v['field']==field),None)
+                selections[field],corrections[field]=_field(result,field,range(len(result['candidates'])),key+'_'+field,previous)
+        checked=st.checkbox('J’ai vérifié les valeurs retenues et les éléments qui restent à compléter.',key=key+'_checked')
+        if st.form_submit_button('Préparer mon PDF vérifié',type='primary'):
+            if not checked:
+                st.warning('Vérifiez les valeurs et cochez la confirmation avant de continuer.')
+            else:
+                try:
+                    selected=review_documents(result,selections,corrections) if profile=='expenses' else review(result,selections,corrections)
+                    selected['label']=st.session_state.get('dossier_ai_label',LABELS[profile])
+                    st.session_state['dossier_ai_selected']=selected
+                    st.session_state['dossier_ai_review_pdf']=report_pdf(selected)
+                except DossierAIError as error:st.error(str(error))
+    selected=st.session_state.get('dossier_ai_selected')
+    if selected:
+        st.markdown('### 3. Téléchargez ou enregistrez votre dossier')
+        st.download_button('Télécharger mon dossier PDF',st.session_state['dossier_ai_review_pdf'],'Cenlio-dossier.pdf','application/pdf',type='primary',key=key+'_final')
+        if profile=='expenses':
+            st.download_button('Exporter les factures en CSV',csv_export(selected),'Cenlio-factures.csv','text/csv',key=key+'_csv')
+            st.caption('Une ligne par document. Les montants ne sont pas additionnés et aucun droit fiscal n’est déterminé.')
+        st.caption('Les téléchargements reprennent votre dernière confirmation. Après une modification, cliquez de nouveau sur « Préparer mon PDF vérifié ».')
+        save_consent=st.checkbox('Conserver ce dossier et ses extraits dans mon espace privé.',key=key+'_saveconsent')
+        if st.button('Enregistrer dans mes dossiers',disabled=not save_consent,key=key+'_save'):
+            try:
+                meta=st.session_state.get('dossier_ai_saved',{})
+                identifier=workspace.save(user['id'],path,st.session_state.get('dossier_ai_label') or LABELS[profile],selected,consent=save_consent,
+                                          dossier_id=meta.get('id'),expected_version=meta.get('version'))
+                row=workspace.load(user['id'],path,identifier)
+                st.session_state['dossier_ai_saved']={'id':identifier,'version':row['version']}
+                st.success('Dossier enregistré. Retrouvez-le dans l’onglet « Mes dossiers ».')
+            except (DossierAIError,PermissionError) as error:st.error(str(error))
+
+
+def _library(user,path):
+    rows=workspace.list_dossiers(user['id'],path)
+    st.subheader('Vos dossiers, au même endroit')
+    if not rows:
+        st.write('Vos dossiers enregistrés apparaîtront ici. Les fichiers d’origine ne sont pas conservés.')
+        return
+    chosen=st.selectbox('Ouvrir un dossier',rows,format_func=lambda r:r['label']+' · '+LABELS.get(r['profile'],r['profile']),key='dossier_library_choice')
+    row=workspace.load(user['id'],path,chosen['id'])
+    st.caption(f"Version {row['version']} · {LABELS[row['profile']]}")
+    st.download_button('Télécharger ce dossier',report_pdf(row['result']),'Cenlio-dossier.pdf','application/pdf',key='dossier_library_pdf')
+    if row['profile']=='expenses':st.download_button('Exporter ces factures',csv_export(row['result']),'Cenlio-factures.csv','text/csv',key='dossier_library_csv')
+    if st.button('Reprendre ce dossier',key='dossier_library_resume'):
+        st.session_state['dossier_ai_restore']=row['id'];st.rerun()
+    with st.expander('Supprimer ce dossier'):
+        st.caption('La suppression retire le dossier et ses extraits de cet espace. Elle ne supprime pas les PDF déjà téléchargés.')
+        sure=st.checkbox('Je confirme la suppression de ce dossier.',key='dossier_library_confirm_'+str(row['id']))
+        if st.button('Supprimer définitivement',disabled=not sure,key='dossier_library_delete'):
+            workspace.delete(user['id'],path,row['id']);st.rerun()
+
+
+def show_workspace(path,user,enabled,allowed,examples):
+    st.markdown('<p class="cenlio-kicker">CENLIO · VOTRE ESPACE DE TRAVAIL</p>',unsafe_allow_html=True)
+    st.title('Vos documents entrent.\nVotre dossier prend forme.')
+    st.write('Rénovation, factures et fournisseurs : rassemblez les renseignements sans tout retaper.')
+    st.markdown('<div class="cenlio-steps"><span><b>1</b> Déposez</span><span><b>2</b> Vérifiez</span><span><b>3</b> Téléchargez</span></div>',unsafe_allow_html=True)
+    owner=user['id'] if user else None
+    if st.session_state.get('dossier_ai_owner')!=owner:
+        for key in list(st.session_state):
+            if key.startswith('dossier_ai_'):del st.session_state[key]
+        st.session_state['dossier_ai_owner']=owner
+    if not enabled:st.warning('IA non activée : les exemples restent consultables. Aucun document ne sera envoyé à un fournisseur IA.')
+    if not user:
+        st.subheader('Commencez dans votre espace privé')
+        left,right=st.columns(2)
+        left.button('Créer mon compte gratuit',type='primary',on_click=_account,args=(True,),key='dossier_ai_signup',width='stretch')
+        right.button('J’ai déjà un compte',on_click=_account,key='dossier_ai_login',width='stretch')
+        st.caption('L’accès au pilote IA est accordé par Cenlio. Aucun paiement n’est déclenché à la création du compte.')
+        examples();return
+    provider=provider_details()
+    if st.session_state.get('dossier_ai_restore'):
+        restored=workspace.load(user['id'],path,st.session_state.pop('dossier_ai_restore'))
+        for key in list(st.session_state):
+            if key.startswith('dossier_ai_') and key!='dossier_ai_owner':del st.session_state[key]
+        result=restored['result'];profile=result['profile']
+        st.session_state.update(dossier_ai_profile=profile,dossier_ai_label=restored['label'],dossier_ai_run=int(restored['updated_at']),
+                                dossier_ai_batch=_batch(profile,provider,[]),dossier_ai_output={'result':result,'pdf':report_pdf(result)},
+                                dossier_ai_saved={'id':restored['id'],'version':restored['version']})
+        st.success('Dossier chargé. Retrouvez ses valeurs dans « Préparer un dossier ».')
+    prep,library=st.tabs(['Préparer un dossier','Mes dossiers'])
+    with prep:
+        if not allowed:
+            st.info('Votre compte est créé. Contactez contactcenlio@gmail.com pour activer votre essai du pilote.')
+        elif enabled:
+            st.markdown('### 1. Ajoutez vos documents')
+            profile=st.selectbox('Quel dossier préparez-vous?',list(PROFILES),format_func=lambda p:LABELS[p],key='dossier_ai_profile')
+            st.text_input('Nom du dossier',value='Mon dossier',max_chars=100,key='dossier_ai_label',help='Un repère interne suffit, sans nom complet de client.')
+            generation=st.session_state.get('dossier_ai_generation',0)
+            files=st.file_uploader('Glissez vos documents ici',type=['pdf','docx','txt','png','jpg','jpeg'],accept_multiple_files=True,key=f'dossier_ai_files_{generation}')
+            st.caption('1 à 3 fichiers · PDF, Word, texte ou photo · 4 Mo par fichier, 8 Mo au total. Pour les dépenses : une facture ou un reçu par fichier.')
+            batch=_batch(profile,provider,files)
+            if st.session_state.get('dossier_ai_batch')!=batch:
+                for key in ('dossier_ai_output','dossier_ai_selected','dossier_ai_review_pdf','dossier_ai_saved'):st.session_state.pop(key,None)
+                st.session_state['dossier_ai_batch']=batch
+            with st.expander('Confidentialité et limites du pilote'):
+                st.write('Le texte extrait et les noms de fichiers sont envoyés à '+provider['name']+' pour préparer les champs. Le traitement peut avoir lieu hors Québec. N’ajoutez ni NAS, informations bancaires, pièces d’identité ni documents médicaux.')
+                st.write(provider['privacy'])
+                st.write('Les fichiers temporaires sont supprimés après lecture. Le résultat reste dans cette session; seul un enregistrement demandé par vous conserve les valeurs et extraits dans votre compte. Vous pouvez exporter ou supprimer vos dossiers.')
+                st.write('Pilote : 3 tentatives par compte et 10 au total par jour UTC, échecs compris. La préparation vise moins de 30 secondes pour des fichiers lisibles; le transfert et votre vérification sont exclus. Un dépassement arrête la demande.')
+                st.link_button('Données traitées par '+provider['name'],provider['data_url'])
+            consent=st.checkbox('Je suis autorisé à utiliser ces documents et j’accepte la transmission de leur texte à '+provider['name']+'.',key=f'dossier_ai_consent_{batch}')
+            if st.button('Préparer mon dossier',type='primary',disabled=not files or not consent,key='dossier_ai_prepare'):
+                for key in ('dossier_ai_output','dossier_ai_selected','dossier_ai_review_pdf','dossier_ai_saved'):st.session_state.pop(key,None)
+                try:
+                    with st.spinner('Lecture des documents, préparation des champs et du PDF…'):
+                        output=prepare(user['id'],path,profile,[{'name':f.name,'content':f.getvalue()} for f in files],consent=consent)
+                    st.session_state['dossier_ai_run']=st.session_state.get('dossier_ai_run',0)+1
+                    st.session_state['dossier_ai_output']=output
+                except (DossierAIError,PermissionError) as error:st.error(str(error))
+            _results(user,path)
+            if st.button('Effacer les fichiers et le résultat de cette session',key='dossier_ai_clear'):
+                for key in list(st.session_state):
+                    if key.startswith('dossier_ai_') and key!='dossier_ai_owner':del st.session_state[key]
+                st.session_state['dossier_ai_generation']=generation+1;st.rerun()
+        examples()
+    with library:_library(user,path)
+    st.caption('Cenlio prépare un dossier de travail. Vous confirmez les renseignements, puis utilisez les formulaires et validations requis dans votre métier.')

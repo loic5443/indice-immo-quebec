@@ -10,7 +10,10 @@ PROFILES = {
         'municipality': 'Municipalité', 'project_address': 'Adresse des travaux',
         'work_description': 'Travaux décrits', 'contractor': 'Entreprise',
         'quote_reference': 'Référence de soumission', 'quoted_cost': 'Coût indiqué, devise et taxes',
-        'planned_date': 'Date souhaitée'},
+        'planned_date': 'Date souhaitée', 'client_reference': 'Client ou repère indiqué',
+        'materials': 'Matériaux et fournitures décrits', 'exclusions': 'Travaux ou fournitures exclus',
+        'payment_terms': 'Paiements et acompte proposés', 'duration': 'Durée indiquée',
+        'valid_until': 'Validité de la soumission', 'contractor_license': 'Licence indiquée (à vérifier)'},
         'checks': ['Confirmer avec la Ville le besoin de permis et la fiche applicable à cette adresse.',
                    'Faire vérifier les plans, autorisations et interventions professionnelles nécessaires.']},
     'expenses': {'title': 'Regroupement de justificatifs de dépenses', 'fields': {
@@ -71,6 +74,12 @@ def normalized(value):
     return re.sub(r'\s+', ' ', value).strip().casefold()
 
 
+def meaningful(value):
+    return normalized(value).strip(' .:;-') not in {
+        '', 'non indiqué', 'non indiquée', 'non fourni', 'non fournie', 'non disponible',
+        'absent', 'absente', 'inconnu', 'inconnue', 'à compléter', 'à confirmer', 'n/a', 'néant'}
+
+
 def ground(profile, answer, blocks):
     """Reject invented citations AND values absent from the cited passage."""
     if profile not in PROFILES or not isinstance(answer, dict) or set(answer) != {'candidates'} or not isinstance(answer['candidates'], list) or len(answer['candidates']) > 40:
@@ -86,7 +95,7 @@ def ground(profile, answer, blocks):
         if not isinstance(field, str) or field not in PROFILES[profile]['fields'] or not block or not isinstance(value, str) or not isinstance(quote, str) or not 1 <= len(value.strip()) <= 300 or not 1 <= len(quote.strip()) <= 600:
             rejected += 1
             continue
-        if not normalized(value) or normalized(value) not in normalized(quote):
+        if not meaningful(value) or normalized(value) not in normalized(quote):
             rejected += 1
             continue
         if normalized(quote) not in normalized(block['text']):
@@ -101,6 +110,19 @@ def ground(profile, answer, blocks):
                 'document': block['document'], 'location': block['location'], 'ocr': block['ocr']}
         if item not in found:
             found.append(item)
+    if profile == 'supplier':
+        # Complement the model with exact text detection. Roles are deliberately
+        # unconfirmed: additional addresses become choices, never auto-approved.
+        for block in blocks:
+            for match in re.finditer(r'[A-Za-z0-9.!#$%&\x27*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?\.[A-Za-z]{2,}', block['text']):
+                address = match.group().rstrip('.')
+                if len(address)>300:continue
+                if any(c['field']=='email' and normalized(c['value'])==normalized(address) for c in found):
+                    continue
+                if len(found) >= 40:
+                    break
+                found.append({'field':'email','value':address,'quote':address,'document':block['document'],
+                              'location':block['location'],'ocr':block['ocr'],'found_by':'text_check'})
     missing = [key for key in PROFILES[profile]['fields'] if not any(c['field'] == key for c in found)]
     conflicts = [key for key in PROFILES[profile]['fields'] if len({normalized(c['value']) for c in found if c['field'] == key}) > 1]
     return {'profile': profile, 'candidates': found, 'missing': missing,
@@ -135,6 +157,9 @@ def request_ai(profile, blocks, timeout, env=None, post=None):
                          'quoted_cost : conserve les prix totaux indiqués des soumissions et des avenants, avec devise et taxes si elles sont indiquées. '
                          'Un budget cible du client, un acompte ou un sous-total ne remplace pas le total de soumission. '
                          'planned_date : conserve les dates de début souhaitées initiales et révisées, sans les confondre avec une date de validité ou d’émission.')
+    elif profile == 'supplier':
+        instructions += ' email : conserve tous les courriels professionnels distincts trouvés dans les documents; leur rôle sera vérifié par l’utilisateur.'
+    instructions += ' Ne remplis pas un champ avec une mention d’absence comme NON INDIQUÉ, non fourni ou N/A. Omet ces propositions. Une citation doit rester courte et exacte.'
     payload = {'model': env['CENLIO_DOCUMENT_AI_MODEL'].strip(), 'store': False,
                'instructions': instructions,
                'input': json.dumps({'fields': PROFILES[profile]['fields'], 'documents': blocks}, ensure_ascii=False),
@@ -217,36 +242,5 @@ def review(result, choices, corrections=None):
 
 
 def report_pdf(result):
-    from reportlab.lib.styles import getSampleStyleSheet
-    from reportlab.lib.pagesizes import LETTER
-    from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer
-    from services.report_service import _register_font
-    font = _register_font()
-    styles = getSampleStyleSheet()
-    for style in styles.byName.values():
-        style.fontName = font
-    profile = PROFILES[result['profile']]
-    p = lambda value, kind='BodyText': Paragraph(escape(str(value)), styles[kind])
-    story = [p('CENLIO - Dossier de travail', 'Title'), p(profile['title'], 'Heading2'),
-             p('Sélection vérifiée par l’utilisateur, sans validation indépendante par Cenlio.' if result.get('reviewed') else 'BROUILLON IA NON VÉRIFIÉ - ne pas déposer ni utiliser pour une décision.'),
-             p('Ce rapport regroupe des renseignements. Il ne remplit pas un formulaire officiel et ne confirme aucune admissibilité ni conformité.')]
-    items = result.get('selected', []) if result.get('reviewed') else result['candidates']
-    for key, label in profile['fields'].items():
-        matches = [c for c in items if c['field'] == key]
-        story.append(p(label, 'Heading3'))
-        if not matches:
-            story.append(p('À compléter ou à confirmer.'))
-        for candidate in matches:
-            story.append(p(candidate['value']))
-            if candidate.get('origin') == 'manual':
-                story.append(p('Saisie manuelle par l’utilisateur - aucune source documentaire attribuée.'))
-            else:
-                story.append(p(f"Source : {candidate['document']}, {candidate['location']}" + (' - lecture d’image' if candidate['ocr'] else '')))
-                story.append(p('Extrait : ' + candidate['quote']))
-    story.append(p('Prochaines vérifications', 'Heading2'))
-    for line in profile['checks']:
-        story.append(p(line))
-    story += [Spacer(1, 12), p('contactcenlio@gmail.com - cenlio.onrender.com')]
-    out = BytesIO()
-    SimpleDocTemplate(out, pagesize=LETTER, title='Cenlio - Dossier de travail', author='Cenlio').build(story)
-    return out.getvalue()
+    from services.dossier_presentation import build_pdf
+    return build_pdf(result)

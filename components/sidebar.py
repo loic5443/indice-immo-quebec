@@ -3,7 +3,7 @@
 import streamlit as st
 
 
-PRIMARY_PAGES = ["Accueil", "Dossiers professionnels"]
+PRIMARY_PAGES = ["Accueil", "Dossiers IA", "Dossiers professionnels"]
 LEGACY_PAGES = ["Mon budget", "Comparer mes offres", "Mes questions", "Analyser", "Mes propriétés", "Marché", "Premium"]
 SECONDARY_PAGES = LEGACY_PAGES + ["Dossiers IA", "Espace professionnels", "Espace créateur", "Mon compte", "À propos", "Confidentialité", "Donner mon avis", "Démonstration"]
 PAGE_ALIASES = {
@@ -36,7 +36,7 @@ def show_sidebar() -> str:
 
     st.sidebar.markdown(
         "<div class='brand-mark'>CE</div><h2 class='sidebar-brand'>Cenlio</h2>"
-        "<p class='sidebar-tagline'>Vendre pour acheter. Les chiffres au même endroit.</p>",
+        "<p class='sidebar-tagline'>Moins de paperasse. Un dossier plus clair.</p>",
         unsafe_allow_html=True,
     )
     # A secondary page must not leave the previous primary destination selected:
@@ -50,7 +50,6 @@ def show_sidebar() -> str:
     )
 
     st.sidebar.button("Équipes et devis", key="secondary_pros", width="stretch", on_click=_secondary, args=("Espace professionnels",))
-    st.sidebar.button("Dossiers IA — pilote", key="secondary_document_ai", width="stretch", on_click=_secondary, args=("Dossiers IA",))
     with st.sidebar.expander('Outils pour particuliers'):
         for destination in LEGACY_PAGES:
             label = {'Mes propriétés':'Mes analyses sauvegardées', 'Marché':'Comparer des villes', 'Premium':'Premium individuel — autres outils'}.get(destination,destination)
