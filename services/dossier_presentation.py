@@ -132,7 +132,7 @@ def build_pdf(result):
     story.append(p('À compléter et à confirmer','Heading2'))
     if missing:story.append(p('Renseignements à compléter : '+', '.join(missing)+'.'))
     for line in profile['checks']:story.append(p('• '+line))
-    story += [PageBreak(),p('Sources et extraits','Heading1'),p('Chaque référence renvoie au document lu. La présence dans un document ne confirme pas sa véracité.')]
+    story += [Spacer(1,14),p('Sources et extraits','Heading1'),p('Chaque référence renvoie au document lu. La présence dans un document ne confirme pas sa véracité.')]
     for ref,c in indexed:
         content=[p(ref+' - '+fields[c['field']],'Heading3')]
         if c.get('origin')=='manual':

@@ -30,6 +30,21 @@ def run_benchmark(env, *, runner=None, wait=None):
         with (folder/'started').open('x') as marker:
             marker.write(datetime.now(timezone.utc).isoformat())
     except FileExistsError:
+        # Existing fixtures may receive a layout correction without another API
+        # call. Never touch customer dossiers or recalculate recorded timings.
+        try:
+            report=json.loads((folder/'report.json').read_text(encoding='utf-8'))
+            if report.get('scope')=='Documents fictifs fournis par Cenlio uniquement' and report.get('pdf_layout_version')!=2:
+                from services.dossier_ai import report_pdf
+                for profile,case in report.get('cases',{}).items():
+                    if profile in {'renovation','expenses','supplier'} and case.get('status')=='prepared':
+                        (folder/(profile+'.pdf')).write_bytes(report_pdf(case['result']))
+                report['pdf_layout_version']=2
+                temporary=folder/'layout-report.tmp'
+                temporary.write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf-8')
+                temporary.replace(folder/'report.json')
+        except (OSError,ValueError,KeyError):
+            pass
         return
     from services.dossier_ai_examples import packs
     report = {'job':folder.name, 'provider':'groq', 'model':env['CENLIO_DOCUMENT_AI_MODEL'],
