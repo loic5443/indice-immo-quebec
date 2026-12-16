@@ -40,7 +40,7 @@ def show_professionals():
         st.link_button('Contacter Cenlio par courriel', 'mailto:contactcenlio@gmail.com')
         return
     user = current_user()
-    kind = st.selectbox('L’offre qui vous intéresse', ['team','visibility'], format_func=lambda k: KINDS[k], key='business_kind')
+    kind = st.selectbox('L’offre qui vous intéresse', ['team','visibility'], format_func=lambda k: KINDS[k], key='business_kind', filter_mode=None)
     with st.form('business_request_form', clear_on_submit=False):
         company = st.text_input('Entreprise ou nom professionnel', max_chars=120)
         sector = st.text_input('Ville ou secteur desservi', max_chars=120)
@@ -89,9 +89,9 @@ def show_business_admin(actor):
                 if row['status'] in {'closed','withdrawn'}:
                     continue
                 with st.form(f"business_review_{row['id']}"):
-                    status = st.selectbox('Suite à donner', ['reviewing','quoted','closed'], format_func=lambda s: STATUSES[s])
+                    status = st.selectbox('Suite à donner', ['reviewing','quoted','closed'], format_func=lambda s: STATUSES[s], filter_mode=None)
                     amount = st.number_input('Montant proposé, hors taxes (dollars CA)', min_value=0., max_value=1000000., value=(row['quote_cents'] or 0)/100, step=1.)
-                    period = st.selectbox('Fréquence du montant proposé', ['once','month'], index=1 if row['quote_period']=='month' else 0, format_func=lambda p: 'Une seule fois' if p=='once' else 'Par mois')
+                    period = st.selectbox('Fréquence du montant proposé', ['once','month'], index=1 if row['quote_period']=='month' else 0, format_func=lambda p: 'Une seule fois' if p=='once' else 'Par mois', filter_mode=None)
                     details = st.text_area('Livrables, durée, conditions, limites et mise en service', value=row['quote_details'], max_chars=3000)
                     valid = st.date_input('Validité de la proposition', value=date.today()+timedelta(days=30))
                     confirmed = st.checkbox('J’ai vérifié que cette proposition peut être réalisée et que ses modalités sont complètes.')

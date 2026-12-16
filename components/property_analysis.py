@@ -1534,7 +1534,7 @@ def _show_property_stage() -> None:
     with name:
         st.text_input("Nom court du dossier (facultatif si une adresse est sélectionnée)", key="workflow_property_name", placeholder="Ex. Projet résidentiel", on_change=_remember_property_details)
     with kind:
-        st.selectbox("Type de propriété (requis)", ["", "Maison", "Condo", "Duplex", "Triplex", "Immeuble"], key="workflow_property_type", on_change=_remember_property_details)
+        st.selectbox("Type de propriété (requis)", ["", "Maison", "Condo", "Duplex", "Triplex", "Immeuble"], key="workflow_property_type", on_change=_remember_property_details, filter_mode=None)
     _remember_property_details()
     with asking:
         st.number_input("Prix demandé (facultatif)", min_value=0.0, step=5_000.0, key="iv_asking")
@@ -1630,7 +1630,7 @@ def _show_technical_workflow(step: int) -> None:
         st.progress(step / len(STEPS), text=f"Progression détaillée : {step}/{len(STEPS)} — {STEPS[step - 1]}")
         st.selectbox(
             "Étape détaillée", list(range(1, len(STEPS) + 1)), key="analysis_step_selector",
-            format_func=lambda value: f"{value}. {STEPS[value - 1]}", on_change=_choose_workflow_step,
+            format_func=lambda value: f"{value}. {STEPS[value - 1]}", on_change=_choose_workflow_step, filter_mode=None
         )
         previous, next_step, _ = st.columns([1, 1, 3])
         previous.button("Précédent", disabled=step == 1, on_click=_previous_workflow_step)
@@ -1751,7 +1751,7 @@ def show_property_analysis() -> None:
                     range(len(resolution.suggestions)),
                     key=ADDRESS_RESOLUTION_SELECTION_KEY,
                     format_func=lambda index: resolution.suggestions[index].label,
-                    on_change=_select_resolved_address,
+                    on_change=_select_resolved_address, filter_mode=None
                 )
             elif resolution.status == "ok" and not resolution.suggestions:
                 st.info("Aucune adresse publique correspondante n’a été trouvée. Vérifiez l’adresse ou poursuivez en mode manuel.")
@@ -2041,7 +2041,7 @@ def _show_role_overview(address_lookup: dict | None) -> None:
             placeholder="Choisissez l’unité correspondant à votre propriété",
             format_func=lambda index: display_role_address(
                 matches[index]["address_text"] or matches[index]["matricule"] or "Unité officielle"
-            ),
+            ), filter_mode=None
         )
         if chosen is None:
             st.info("Plusieurs unités officielles correspondent à cette adresse. Choisissez la bonne unité avant d’afficher ou de sauvegarder une valeur municipale.")
@@ -2425,7 +2425,7 @@ def _immovalue_subject() -> SubjectProperty:
     name = st.text_input("Adresse ou nom de la propriété", key="iv_name", placeholder=address_name or "Ex. Projet résidentiel")
     first, second, third = st.columns(3)
     with first:
-        property_type = st.selectbox("Type de propriété", PROPERTY_TYPES, key="iv_type")
+        property_type = st.selectbox("Type de propriété", PROPERTY_TYPES, key="iv_type", filter_mode=None)
     with second:
         living_area = st.number_input("Superficie habitable (pi² ou m², selon votre référence)", min_value=0.0, key="iv_area")
     with third:
@@ -2461,7 +2461,7 @@ def _comparable_from_form(prefix: str, current: dict | None = None) -> dict:
         sale_price = st.number_input("Prix de vente conclu ($)", min_value=0.0, step=5_000.0, value=float(current.get("sale_price") or 0), key=f"{prefix}_price")
         sale_date = st.date_input("Date de vente", value=current.get("sale_date") or today_iso(), key=f"{prefix}_date")
     with two:
-        property_type = st.selectbox("Type de propriété", PROPERTY_TYPES, index=PROPERTY_TYPES.index(current.get("property_type", "")) if current.get("property_type", "") in PROPERTY_TYPES else 0, key=f"{prefix}_type")
+        property_type = st.selectbox("Type de propriété", PROPERTY_TYPES, index=PROPERTY_TYPES.index(current.get("property_type", "")) if current.get("property_type", "") in PROPERTY_TYPES else 0, key=f"{prefix}_type", filter_mode=None)
         living_area = st.number_input("Superficie habitable", min_value=0.0, value=float(current.get("living_area") or 0), key=f"{prefix}_area")
         city = st.text_input("Ville", value=current.get("city", ""), key=f"{prefix}_city")
     source = st.text_input("Source ou provenance", value=current.get("source_declared", ""), key=f"{prefix}_source")

@@ -19,8 +19,8 @@ def show_feedback() -> None:
 
     st.caption("N’indiquez pas de mot de passe, de code d’invitation, d’adresse complète ou de montants financiers dans votre message.")
     with st.form("feedback"):
-        page = st.selectbox("Où étiez-vous?", ["Accueil", "Analyse", "Marché", "Premium", "Mon compte"])
-        category = st.selectbox("Quel type de retour souhaitez-vous partager?", ["Incompréhension", "Erreur technique", "Donnée incorrecte", "Résultat surprenant", "Suggestion", "Autre"])
+        page = st.selectbox("Où étiez-vous?", ["Accueil", "Analyse", "Marché", "Premium", "Mon compte"], filter_mode=None)
+        category = st.selectbox("Quel type de retour souhaitez-vous partager?", ["Incompréhension", "Erreur technique", "Donnée incorrecte", "Résultat surprenant", "Suggestion", "Autre"], filter_mode=None)
         usefulness = st.slider("À quel point Cenlio vous a-t-il été utile?", 1, 5, 3, help="1 = peu utile · 5 = très utile")
         comment = st.text_area("Votre retour", placeholder="Expliquez ce que vous avez observé, sans renseignements sensibles.", max_chars=2000)
         contact = st.checkbox("Vous pouvez me contacter au sujet de ce retour")

@@ -13,7 +13,7 @@ def _show_examples():
     with st.expander('Voir un dossier exemple, sans envoyer de documents', expanded=st.session_state.pop('dossier_examples_open',False),key='document_examples_expander'):
         st.write('Ces exemples reproduisent la forme de documents clients : soumission de plusieurs pages, tableaux, avenant, factures, présentation fournisseur et photo de reçu. Les noms, coordonnées et transactions sont inventés.')
         examples = packs()
-        example_profile = st.selectbox('Ensemble à examiner', list(examples), format_func=lambda p: examples[p]['title'], key='document_examples_profile')
+        example_profile = st.selectbox('Ensemble à examiner', list(examples), format_func=lambda p: examples[p]['title'], key='document_examples_profile', filter_mode=None)
         pack = examples[example_profile]
         st.download_button('Télécharger les trois documents et le guide', archive(example_profile), f'Cenlio-exemples-{example_profile}.zip', 'application/zip', key='document_examples_zip_'+example_profile,on_click='ignore')
         for index, (name, data) in enumerate(pack['documents']):

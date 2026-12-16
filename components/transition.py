@@ -145,7 +145,7 @@ def show_transition():
         pending_key = f'transition_pending_{user["id"]}'
         if pending_key in st.session_state:
             st.session_state[f'transition_selected_{user["id"]}'] = st.session_state.pop(pending_key)
-        selected = st.selectbox('Dossier à ouvrir', list(options), format_func=options.get, key=f'transition_selected_{user["id"]}')
+        selected = st.selectbox('Dossier à ouvrir', list(options), format_func=options.get, key=f'transition_selected_{user["id"]}', filter_mode=None)
         row = next((r for r in rows if r['id']==selected), None)
         try:
             left = service.allowance(user['id'], DATABASE_PATH)
@@ -202,7 +202,7 @@ def show_transition():
                     with cols[0]:
                         value = st.date_input(title, value=date.fromisoformat(item['value']) if item else date.today()+timedelta(days=offset), key=editor+key)
                     with cols[1]:
-                        status = st.selectbox('Statut — '+title, ['estimated','confirmed'], format_func=STATUSES.get, index=1 if item.get('status')=='confirmed' else 0, key=editor+key+'status')
+                        status = st.selectbox('Statut — '+title, ['estimated','confirmed'], format_func=STATUSES.get, index=1 if item.get('status')=='confirmed' else 0, key=editor+key+'status', filter_mode=None)
                     with cols[2]:
                         source = st.text_input('Source — '+title, value=item.get('source',''), max_chars=240, key=editor+key+'source')
                     dates[key] = {'value':value.isoformat(),'status':status,'source':source}

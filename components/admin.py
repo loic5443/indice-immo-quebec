@@ -30,7 +30,7 @@ def _show_role_data_admin(actor):
    else:
     try: st.success(f"Index actualisé : {refresh_index(actor,DATABASE_PATH)['territories']} territoires.")
     except Exception: st.error("Index indisponible; le dernier index valide est conservé.")
-  query=st.text_input("Municipalité ou code",key="role_query");state=st.selectbox("État",["","synchronized","not_synchronized"],key="role_state");page=st.number_input("Page territoires",1,1000,1,key="role_page")
+  query=st.text_input("Municipalité ou code",key="role_query");state=st.selectbox("État",["","synchronized","not_synchronized"],key="role_state", filter_mode=None);page=st.number_input("Page territoires",1,1000,1,key="role_page")
   try:
    listing=territories(actor,DATABASE_PATH,query,state,int(page));st.caption(f"{listing['total']} territoires · import explicite d’une municipalité seulement.")
    for item in listing['items']:
@@ -85,7 +85,7 @@ def show_admin():
   label=st.text_input("Libellé interne"); uses=st.number_input("Utilisations",1,100,1); expires=st.date_input("Expiration facultative",value=None)
   if st.button("Créer une invitation"):
    st.success("Copiez ce code maintenant (il ne sera plus affiché) : "+create_invitation(actor,DATABASE_PATH,label,int(uses),expires.isoformat() if expires else None))
-  status=st.selectbox("Statut invitation",["","active","expired","exhausted","revoked"]);ipage=st.number_input("Page invitations",1,100,1)
+  status=st.selectbox("Statut invitation",["","active","expired","exhausted","revoked"], filter_mode=None);ipage=st.number_input("Page invitations",1,100,1)
   st.download_button("Exporter invitations expurgées",export_invitations(actor,DATABASE_PATH),"invitations.csv","text/csv")
   for item in invitations(actor,DATABASE_PATH,status or None,page=int(ipage)): st.write(f"{item.get('label') or 'Invitation'} — {item['status']} — {item['uses_count']}/{item['max_uses']} · expiration {item['expires_at'] or '—'}")
  with st.expander("Journal administratif"):
@@ -102,12 +102,12 @@ def show_admin():
    if not confirm: st.error("Confirmation requise.")
    else: update_beta_settings(actor,DATABASE_PATH,opened,required,limit,banner,message);st.success("Configuration sauvegardée.");st.rerun()
  with st.expander("Retours bêta",expanded=True):
-  category=st.text_input("Filtrer catégorie");status_filter=st.selectbox("Filtrer statut",["","new","in_review","resolved","closed"]);page=st.number_input("Page",1,100,1)
+  category=st.text_input("Filtrer catégorie");status_filter=st.selectbox("Filtrer statut",["","new","in_review","resolved","closed"], filter_mode=None);page=st.number_input("Page",1,100,1)
   feedback=list_feedback(actor,DATABASE_PATH,True,category=category or None,status=status_filter or None,page=int(page));st.metric("Résultats",len(feedback));st.download_button("Exporter les retours expurgés",export_feedback_csv(actor,DATABASE_PATH),"retours-beta.csv","text/csv")
   for item in feedback:
    with st.container(border=True):
     st.write(f"#{item['id']} · {item['category']} · {item['usefulness']}/5 · {item['status']}");st.write(item['comment'])
-    status=st.selectbox("Statut",["new","in_review","resolved","closed"],key=f"status_{item['id']}")
+    status=st.selectbox("Statut",["new","in_review","resolved","closed"],key=f"status_{item['id']}", filter_mode=None)
     if st.button("Mettre à jour",key=f"update_{item['id']}"): update_status(actor,item['id'],status,"",DATABASE_PATH);st.rerun()
  with st.expander("Mesures agrégées"):
   measures=aggregate_events(DATABASE_PATH)

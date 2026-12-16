@@ -73,7 +73,7 @@ def show_creator_admin(actor):
                 st.write(f"{x['display_name']} · {x['creator_code']} · {x['amount_cents']/100:.2f} $ CA · {x['status']} · {x['id']}")
                 st.caption('Fin de validation : '+datetime.fromtimestamp(x['available_at'],timezone.utc).strftime('%Y-%m-%d'))
                 reference=st.text_input('Référence du versement ou raison de décision',key='cref_'+x['id'],max_chars=200)
-                choice=st.selectbox('Action',['paid','release','void'],format_func=lambda v:{'paid':'Confirmer un versement déjà effectué','release':'Vérification terminée : commission admissible','void':'Refuser une commission non admissible'}[v],key='caction_'+x['id'])
+                choice=st.selectbox('Action',['paid','release','void'],format_func=lambda v:{'paid':'Confirmer un versement déjà effectué','release':'Vérification terminée : commission admissible','void':'Refuser une commission non admissible'}[v],key='caction_'+x['id'], filter_mode=None)
                 checked=st.checkbox('J’ai vérifié le paiement Stripe et cette décision',key='ccheck_'+x['id'])
                 if st.button('Enregistrer la décision',key='csave_'+x['id'],disabled=not checked):
                     try: creators.settle(actor,DATABASE_PATH,x['id'],choice,reference);st.rerun()

@@ -27,7 +27,7 @@ def document_importer(user,path,base_editor,base):
     uploads=st.file_uploader('Relevé hypothécaire, renseignements des propriétés et budget du ménage',type=['pdf','png','jpg','jpeg','docx','txt'],accept_multiple_files=True,max_upload_size=8,key='document_upload_'+base_editor+'_'+str(nonce))
     kinds=[]
     for index,uploaded in enumerate(uploads[:6]):
-        kinds.append(st.selectbox('Ce document concerne — '+uploaded.name,list(KINDS),format_func=KINDS.get,key=f'document_kind_{base_editor}_{nonce}_{index}',help='Pour une fiche de propriété, précisez à vendre ou à acheter : un prix demandé ne dit pas à lui seul de quelle propriété il s’agit.'))
+        kinds.append(st.selectbox('Ce document concerne — '+uploaded.name,list(KINDS),format_func=KINDS.get,key=f'document_kind_{base_editor}_{nonce}_{index}',help='Pour une fiche de propriété, précisez à vendre ou à acheter : un prix demandé ne dit pas à lui seul de quelle propriété il s’agit.', filter_mode=None))
     consent=st.checkbox('Je suis autorisé à traiter ces documents dans Cenlio. Ils seront lus sur son hébergement; aucun document n’est envoyé à un fournisseur d’IA.',key='document_consent_'+base_editor+'_'+str(nonce))
     signature=hashlib.sha256(''.join(hashlib.sha256(u.getvalue()).hexdigest()+kind for u,kind in zip(uploads,kinds)).encode()).hexdigest()
     if st.button('Lire les documents et repérer les chiffres',disabled=not uploads or not consent,key='document_extract_'+base_editor+'_'+str(nonce),type='primary'):
@@ -78,10 +78,10 @@ def document_importer(user,path,base_editor,base):
                         if not identifier:return 'Ne pas reprendre ce chiffre'
                         c=items[identifier]
                         return f"{c['value']} — {c['document']}, {c['location']}"+(' · lecture d’image à vérifier' if c['ocr'] else '')
-                    chosen=st.selectbox(LABELS[field]+' — plusieurs valeurs : choisissez',['']+list(by_id),index=0,format_func=label,key='document_choice_'+review_key+'_'+field)
+                    chosen=st.selectbox(LABELS[field]+' — plusieurs valeurs : choisissez',['']+list(by_id),index=0,format_func=label,key='document_choice_'+review_key+'_'+field, filter_mode=None)
                     choices[field]=chosen
                     if chosen:st.text('Source : '+by_id[chosen]['source'])
-                skipped=st.multiselect('Ne pas reprendre certains renseignements (facultatif)',list(choices),format_func=LABELS.get,key='document_skipped_'+review_key)
+                skipped=st.multiselect('Ne pas reprendre certains renseignements (facultatif)',list(choices),format_func=LABELS.get,key='document_skipped_'+review_key, filter_mode=None)
                 for field in skipped:choices[field]=''
                 checked=st.checkbox('J’ai comparé les valeurs choisies à mes documents. Les champs non repérés resteront à compléter; les dates de fonds disponibles doivent être vérifiées avec le notaire.')
                 apply=st.form_submit_button('Remplir le dossier avec les valeurs choisies',type='primary')

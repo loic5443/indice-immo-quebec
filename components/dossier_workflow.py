@@ -34,7 +34,7 @@ def _field(result,field,indices,key,previous=None):
     if matching:
         options=[None]+matching
         chosen=st.selectbox(label,options,index=options.index(default) if default in options else 0,
-                            format_func=lambda i:'À compléter / non confirmé' if i is None else result['candidates'][i]['value'],key=key+'_choice')
+                            format_func=lambda i:'À compléter / non confirmé' if i is None else result['candidates'][i]['value'],key=key+'_choice', filter_mode=None)
         with st.expander('Source et correction — '+label):
             for i in matching:
                 c=result['candidates'][i]
@@ -76,7 +76,7 @@ def _results(user,path):
                         previous_taxes=[v for v in result.get('selected',[]) if v['field']=='taxes' and v['document']==document]
                         defaults=[i for i in tax_indices if any(v['value']==result['candidates'][i]['value'] for v in previous_taxes)] if result.get('reviewed') else tax_indices
                         chosen=st.multiselect('Lignes de taxes à retenir',tax_indices,default=defaults,
-                                              format_func=lambda i:result['candidates'][i]['value'],key=key+f'_{n}_taxes')
+                                              format_func=lambda i:result['candidates'][i]['value'],key=key+f'_{n}_taxes', filter_mode=None)
                         choices[field]=chosen
                         with st.expander('Sources des taxes'):
                             for i in tax_indices:st.text(result['candidates'][i]['quote'])
@@ -91,7 +91,7 @@ def _results(user,path):
                     matching=[i for i,c in enumerate(result['candidates']) if c['field']==field]
                     retained=[v['value'] for v in result.get('selected',[]) if v['field']==field and v.get('origin')!='manual']
                     defaults=[i for i in matching if result['candidates'][i]['value'] in retained] if result.get('reviewed') else matching
-                    selections[field]=st.multiselect(PROFILES[profile]['fields'][field],matching,default=defaults,format_func=lambda i:result['candidates'][i]['value'],key=key+'_'+field+'_multi')
+                    selections[field]=st.multiselect(PROFILES[profile]['fields'][field],matching,default=defaults,format_func=lambda i:result['candidates'][i]['value'],key=key+'_'+field+'_multi', filter_mode=None)
                     with st.expander('Sources et correction — '+PROFILES[profile]['fields'][field]):
                         for i in matching:
                             c=result['candidates'][i];st.text(c['document']+' · '+c['location']+' : '+c['quote'])
@@ -135,7 +135,7 @@ def _library(user,path):
     if not rows:
         st.write('Vos dossiers enregistrés apparaîtront ici. Les fichiers d’origine ne sont pas conservés.')
         return
-    chosen=st.selectbox('Ouvrir un dossier',rows,format_func=lambda r:r['label']+' · '+LABELS.get(r['profile'],r['profile']),key='dossier_library_choice')
+    chosen=st.selectbox('Ouvrir un dossier',rows,format_func=lambda r:r['label']+' · '+LABELS.get(r['profile'],r['profile']),key='dossier_library_choice', filter_mode=None)
     row=workspace.load(user['id'],path,chosen['id'])
     st.caption(f"Version {row['version']} · {LABELS[row['profile']]}")
     st.download_button('Télécharger ce dossier',report_pdf(row['result']),'Cenlio-dossier.pdf','application/pdf',key='dossier_library_pdf')
@@ -183,7 +183,7 @@ def show_workspace(path,user,enabled,allowed,examples):
             st.info('Reconnectez-vous pour retrouver votre espace privé.')
         elif enabled:
             st.markdown('### 1. Ajoutez vos documents')
-            profile=st.selectbox('Quel dossier préparez-vous?',list(PROFILES),format_func=lambda p:LABELS[p],key='dossier_ai_profile')
+            profile=st.selectbox('Quel dossier préparez-vous?',list(PROFILES),format_func=lambda p:LABELS[p],key='dossier_ai_profile', filter_mode=None)
             st.session_state.setdefault('dossier_ai_label','Mon dossier')
             st.text_input('Nom du dossier',max_chars=100,key='dossier_ai_label',help='Un repère interne suffit, sans nom complet de client.')
             generation=st.session_state.get('dossier_ai_generation',0)

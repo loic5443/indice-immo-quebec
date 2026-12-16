@@ -34,7 +34,7 @@ def show_mortgage_offers():
     st.caption('Un premier résultat offert avec votre compte. Premium pour comparer de nouveaux chiffres. Les montants restent dans cette session, hors statistiques.')
     with st.form('mortgage_offers_form'):
         principal = st.number_input('Montant du prêt, identique pour les deux offres ($)', min_value=0., value=None, step=1000.)
-        months = st.selectbox('Durée du terme à comparer, identique pour les deux offres', [12, 24, 36, 48, 60], format_func=lambda n: f'{n // 12} an(s)')
+        months = st.selectbox('Durée du terme à comparer, identique pour les deux offres', [12, 24, 36, 48, 60], format_func=lambda n: f'{n // 12} an(s)', filter_mode=None)
         left, right = st.columns(2)
         with left:
             first = _offer_fields('A')

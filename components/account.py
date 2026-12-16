@@ -238,23 +238,23 @@ def show_account() -> None:
                 "Profil", PROFILE_OPTIONS,
                 index=PROFILE_OPTIONS.index(user.get("user_type")) if user.get("user_type") in PROFILE_OPTIONS else 0,
                 key="account_profile",
-                format_func=lambda value: value or "Choisissez votre profil",
+                format_func=lambda value: value or "Choisissez votre profil", filter_mode=None
             )
             objective = st.selectbox(
                 "Objectif principal", objective_options,
                 index=objective_options.index(str(user.get("user_objective") or "")) if str(user.get("user_objective") or "") in objective_options else 0,
                 key="account_objective",
-                format_func=lambda value: value or "Choisissez votre objectif",
+                format_func=lambda value: value or "Choisissez votre objectif", filter_mode=None
             )
             horizon = st.selectbox(
                 "Horizon (facultatif)", HORIZON_OPTIONS,
                 index=HORIZON_OPTIONS.index(user.get("investment_horizon")) if user.get("investment_horizon") in HORIZON_OPTIONS else 0,
-                key="account_horizon",
+                key="account_horizon", filter_mode=None
             )
             risk = st.selectbox(
                 "Tolérance au risque (facultatif)", RISK_OPTIONS,
                 index=RISK_OPTIONS.index(user.get("risk_tolerance")) if user.get("risk_tolerance") in RISK_OPTIONS else 0,
-                key="account_risk",
+                key="account_risk", filter_mode=None
             )
             analytics_consent = st.checkbox(
                 "Autoriser les mesures d’utilisation anonymisées", value=bool(user.get("analytics_consent")), key="account_analytics_consent",
@@ -390,7 +390,7 @@ def _show_onboarding(user: dict) -> None:
         selected_profile = st.selectbox(
             "Votre profil", PROFILE_OPTIONS,
             index=PROFILE_OPTIONS.index(selected_profile) if selected_profile else 0,
-            format_func=lambda value: value or "Choisissez votre profil",
+            format_func=lambda value: value or "Choisissez votre profil", filter_mode=None
         )
     elif step == 3:
         saved_objective = str(user.get("user_objective") or "")
@@ -398,12 +398,12 @@ def _show_onboarding(user: dict) -> None:
         objective = st.selectbox(
             "Votre objectif principal", objective_options,
             index=objective_options.index(saved_objective) if saved_objective in objective_options else 0,
-            format_func=lambda value: value or "Choisissez ce que vous voulez faire",
+            format_func=lambda value: value or "Choisissez ce que vous voulez faire", filter_mode=None
         )
     elif step == 4:
-        selected_horizon = st.selectbox("Horizon (facultatif)", HORIZON_OPTIONS, index=HORIZON_OPTIONS.index(selected_horizon))
+        selected_horizon = st.selectbox("Horizon (facultatif)", HORIZON_OPTIONS, index=HORIZON_OPTIONS.index(selected_horizon), filter_mode=None)
     elif step == 5:
-        selected_risk = st.selectbox("Tolérance au risque (facultatif)", RISK_OPTIONS, index=RISK_OPTIONS.index(selected_risk))
+        selected_risk = st.selectbox("Tolérance au risque (facultatif)", RISK_OPTIONS, index=RISK_OPTIONS.index(selected_risk), filter_mode=None)
     elif step == 6:
         st.info("ImmoValue propose une fourchette expérimentale à partir des comparables que vous fournissez.")
     elif step == 7:

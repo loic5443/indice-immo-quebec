@@ -16,7 +16,7 @@ def show_questions():
         'Quels frais prévoir au-delà de l’hypothèque?',
         'Quelles municipalités comparer?',
         'Bail, travaux, fiscalité : qui peut me répondre?',
-    ])
+    ], filter_mode=None)
     if choice == 'Mon hypothèque augmente : combien me restera-t-il?':
         _show_renewal()
     elif choice == 'Quel est mon budget maximal pour acheter?':

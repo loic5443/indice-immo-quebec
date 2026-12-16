@@ -379,9 +379,6 @@ h1, h2, h3 { color: #173b41 !important; letter-spacing: -.025em; }
 .cenlio-steps { display: flex; flex-wrap: wrap; gap: 1rem 2rem; align-items: center; padding: 1.15rem 0 1.8rem; margin: .5rem 0; border-bottom: 1px solid #dae6e3; }
 .cenlio-steps span { color: #43616a; font-size: .88rem; display: flex; align-items: center; gap: .55rem; }
 .cenlio-steps b { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; background: #dff0e8; color: #185b51; border-radius: 50%; font-size: .8rem; }
-[data-testid="stButton"] button[kind="primary"], [data-testid="stFormSubmitButton"] button[kind="primary"], [data-testid="stDownloadButton"] button[kind="primary"], button[data-testid="stBaseButton-primary"] { background: #155e63 !important; color: #fff !important; border-color: #155e63 !important; }
-[data-testid="stButton"] button[kind="primary"] *, [data-testid="stFormSubmitButton"] button[kind="primary"] *, [data-testid="stDownloadButton"] button[kind="primary"] *, button[data-testid="stBaseButton-primary"] * { color: #fff !important; -webkit-text-fill-color: #fff; }
-[data-testid="stButton"] button:not([kind="primary"]), [data-testid="stDownloadButton"] button:not([kind="primary"]) { border-color: #b9cecb; color: #20565e; border-radius: 10px; }
 [data-testid="stFileUploader"] { background: #fff; border: 1px dashed #9abfb6; border-radius: 14px; padding: .7rem; }
 [data-testid="stFileUploaderDropzone"] { background: #f0f7f4; color: #173b41; }
 [data-testid="stTextInput"] input, [data-testid="stTextArea"] textarea { border-color: #b7c9c7; border-radius: 9px; }
@@ -399,3 +396,36 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
  .cenlio-steps span { font-size: .8rem; }
  [data-testid="stMainBlockContainer"] { padding: 1rem 1rem 2rem; }
 }
+
+/* Keep text and surface together, including iOS text fill and form submits. */
+.stApp { color-scheme: light; }
+.stApp :is(.dossier-preview,.official-role-card,.final-cta,.hero-image-panel) :is(h1,h2,h3,p,strong) {
+  color: #fff !important; -webkit-text-fill-color: currentColor !important;
+}
+.stApp :is(.stButton,.stDownloadButton,.stFormSubmitButton,.stLinkButton) > :is(button,a) {
+  background: white !important; color: #174e55 !important; border: 1px solid #719396 !important;
+  user-select: none; -webkit-user-select: none; min-height: 44px;
+}
+.stApp :is(.stButton,.stDownloadButton,.stFormSubmitButton,.stLinkButton) > :is(button,a)[kind^="primary"] {
+  background: #155e63 !important; color: white !important; border-color: #155e63 !important;
+}
+.stApp :is(.stButton,.stDownloadButton,.stFormSubmitButton,.stLinkButton) > :is(button,a):disabled {
+  background: #e4e8ef !important; color: #465365 !important; opacity: 1;
+}
+.stApp :is(.stButton,.stDownloadButton,.stFormSubmitButton,.stLinkButton) > :is(button,a) *,
+.stApp button[role="tab"] *, [role="option"] * {
+  color: inherit !important; -webkit-text-fill-color: currentColor !important;
+}
+.stApp :is(button,summary,[role="combobox"]:read-only) {
+  -webkit-user-select: none; user-select: none; caret-color: transparent;
+}
+.stApp :is(.stSelectbox,.stMultiSelect) [role="combobox"]:read-only {
+  cursor: pointer; color: #172e35 !important; -webkit-text-fill-color: currentColor !important;
+}
+.stApp :is(.stTextInput,.stNumberInput,.stTextArea) :is(input,textarea) {
+  background: white !important; color: #172e35 !important; caret-color: #155e63;
+}
+.stApp :is(.stTextInput,.stNumberInput,.stTextArea) :is(input,textarea)::placeholder {
+  color: #536174 !important; -webkit-text-fill-color: #536174; opacity: 1;
+}
+[role="option"][data-focused] { background: #d9eeec !important; color: #123f49 !important; }

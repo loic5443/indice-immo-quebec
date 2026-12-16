@@ -367,9 +367,9 @@ def _show_property_comparator(user: dict, analyses: list[dict]) -> None:
     st.caption("Comparez deux instantanés sauvegardés. Les calculs d’origine ne sont jamais refaits ni modifiés.")
     first, second, reset = st.columns([5, 5, 2])
     with first:
-        selected_a = st.selectbox("Propriété A", ids, format_func=labels.__getitem__, key="comparison_property_a")
+        selected_a = st.selectbox("Propriété A", ids, format_func=labels.__getitem__, key="comparison_property_a", filter_mode=None)
     with second:
-        selected_b = st.selectbox("Propriété B", ids, index=1, format_func=labels.__getitem__, key="comparison_property_b")
+        selected_b = st.selectbox("Propriété B", ids, index=1, format_func=labels.__getitem__, key="comparison_property_b", filter_mode=None)
     with reset:
         st.write("")
         if st.button("Réinitialiser", key="comparison_reset", width="stretch"):
@@ -517,9 +517,9 @@ def show_saved_analyses() -> None:
     with search_column:
         query = st.text_input("Rechercher un dossier", placeholder="Nom ou adresse déjà sauvegardé", key="saved_analysis_search")
     with scope_column:
-        scope = st.selectbox("Afficher", ["Tous", "Favoris", "Suivis"], key="saved_analysis_scope")
+        scope = st.selectbox("Afficher", ["Tous", "Favoris", "Suivis"], key="saved_analysis_scope", filter_mode=None)
     with sort_column:
-        sort_by = st.selectbox("Trier", ["Favoris puis récents", "Plus récent", "Plus ancien", "Score le plus élevé"], key="saved_analysis_sort")
+        sort_by = st.selectbox("Trier", ["Favoris puis récents", "Plus récent", "Plus ancien", "Score le plus élevé"], key="saved_analysis_sort", filter_mode=None)
     with reset_column:
         st.write("")
         st.button("Effacer", key="reset_saved_analysis_filters", on_click=_reset_saved_analysis_filters, width="stretch")

@@ -22,7 +22,7 @@ def show_purchase_budget():
             down = st.number_input('Mise de fonds réservée, après vos frais d’achat ($)', min_value=0.0, value=None, step=1000.0)
             debts = st.number_input('Paiements mensuels de dettes ($)', min_value=0.0, value=None, step=50.0, help='Auto, prêts, cartes et autres obligations. Indiquez 0 si aucune; les exigences du prêteur peuvent différer.')
             rate = st.number_input('Taux hypothécaire envisagé (%)', min_value=0.0, max_value=25.0, value=None, step=.05)
-            years = st.selectbox('Amortissement', [25, 20, 15], format_func=lambda x: f'{x} ans')
+            years = st.selectbox('Amortissement', [25, 20, 15], format_func=lambda x: f'{x} ans', filter_mode=None)
         with right:
             taxes = st.number_input('Taxes municipales et scolaires par année ($)', min_value=0.0, value=None, step=100.0)
             heat = st.number_input('Chauffage par mois ($)', min_value=0.0, value=None, step=25.0)

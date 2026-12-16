@@ -125,7 +125,7 @@ def show_markets() -> None:
     selected = st.multiselect(
         "Sélectionnez de deux à quatre municipalités", choices, max_selections=4,
         key="municipal_selected", placeholder="Choisir des municipalités",
-        help="Une recherche ne retire jamais les municipalités que vous avez déjà choisies.",
+        help="Une recherche ne retire jamais les municipalités que vous avez déjà choisies.", filter_mode=None
     )
     st.caption("Votre recherche ne retire jamais les municipalités déjà sélectionnées.")
     st.button("Réinitialiser la comparaison", on_click=_reset_municipal_selection, width="stretch")
@@ -170,7 +170,7 @@ def show_markets() -> None:
     available_codes = [code for code in LABELS if _indicator_rows(result["rows"], code)]
     selected_indicator = st.selectbox(
         "Repère à visualiser", available_codes,
-        format_func=lambda code: LABELS[code][0], key="municipal_indicator_view",
+        format_func=lambda code: LABELS[code][0], key="municipal_indicator_view", filter_mode=None
     )
     _show_indicator(result["rows"], selected_indicator)
 
