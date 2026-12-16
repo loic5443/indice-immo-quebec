@@ -47,13 +47,16 @@ def run_benchmark(env, *, runner=None, wait=None):
     worker_env.update(PYTHONDONTWRITEBYTECODE='1', PYTHONUNBUFFERED='1', OMP_THREAD_LIMIT='1')
     run = subprocess.run if runner is None else runner
     sleep = time.sleep if wait is None else wait
-    for index,(profile,pack) in enumerate(packs().items()):
+    requested=env.get('CENLIO_DOCUMENT_AI_BENCHMARK_PROFILES','renovation,expenses,supplier').split(',')
+    cases=[(profile,pack) for profile,pack in packs().items() if profile in requested]
+    report['api_calls_planned']=len(cases)
+    for index,(profile,pack) in enumerate(cases):
         if index:
             sleep(66)  # Free TPM quota: no automatic retry or parallel requests.
         started = time.monotonic()
         try:
             with tempfile.TemporaryDirectory(prefix='cenlio-fictional-ai-') as temp:
-                manifest = {'profile':profile, 'documents':[]}
+                manifest = {'profile':profile, 'documents':[], 'fictional_benchmark':True}
                 for name,content in pack['documents']:
                     target = Path(temp)/name
                     target.write_bytes(content)
@@ -72,6 +75,7 @@ def run_benchmark(env, *, runner=None, wait=None):
                     raise ValueError('Invalid output')
                 (folder/(profile+'.pdf')).write_bytes(pdf)
                 report['cases'][profile] = {'status':'prepared','seconds':elapsed,'result':data['result']}
+                if data.get('fixture_diagnostics'):report['cases'][profile]['fixture_diagnostics']=data['fixture_diagnostics']
         except Exception:
             report['cases'][profile] = {'status':'failed','seconds':round(time.monotonic()-started,3),'error':'Essai interrompu ou délai dépassé; aucun résultat validé.'}
         save()

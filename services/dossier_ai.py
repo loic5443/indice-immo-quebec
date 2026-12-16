@@ -92,14 +92,14 @@ def ground(profile, answer, blocks):
             continue
         field, value, quote, block_id = (candidate[k] for k in ('field', 'value', 'quote', 'block_id'))
         block = by_id.get(block_id) if type(block_id) is int else None
-        if not isinstance(field, str) or field not in PROFILES[profile]['fields'] or not block or not isinstance(value, str) or not isinstance(quote, str) or not 1 <= len(value.strip()) <= 300 or not 1 <= len(quote.strip()) <= 600:
+        if not isinstance(field, str) or field not in PROFILES[profile]['fields'] or not isinstance(value, str) or not isinstance(quote, str) or not 1 <= len(value.strip()) <= 300 or not 1 <= len(quote.strip()) <= 600:
             rejected += 1
             continue
         absence_number=field in {'contractor_license','business_number'} and bool(re.search(r'\baucun\b|\babsent\b|\bnon fourni\b|\bnon indiqué\b',normalized(value)))
         if not meaningful(value) or absence_number or normalized(value) not in normalized(quote):
             rejected += 1
             continue
-        if normalized(quote) not in normalized(block['text']):
+        if not block or normalized(quote) not in normalized(block['text']):
             # A model can misnumber a block. Recover only an exact quote with a
             # UNIQUE real source; never invent or fuzzy-match a citation.
             matching = [b for b in blocks if normalized(quote) in normalized(b['text'])]
@@ -140,7 +140,7 @@ def ground(profile, answer, blocks):
             'conflicts': conflicts, 'rejected': rejected, 'reviewed': False}
 
 
-def request_ai(profile, blocks, timeout, env=None, post=None):
+def request_ai(profile, blocks, timeout, env=None, post=None, diagnostics=None):
     env = os.environ if env is None else env
     if not configured(env):
         raise DossierAIError('Le service IA n’est pas encore activé par Cenlio.')
@@ -204,7 +204,9 @@ def request_ai(profile, blocks, timeout, env=None, post=None):
             choices = data.get('choices', [])
             if len(choices) != 1 or choices[0].get('finish_reason') != 'stop' or choices[0].get('message', {}).get('refusal'):
                 raise DossierAIError('Préparation IA interrompue ou incomplète. Aucun résultat présenté comme terminé.')
-            result = ground(profile, json.loads(choices[0]['message']['content']), blocks)
+            answer=json.loads(choices[0]['message']['content'])
+            if diagnostics is not None:diagnostics.append(answer)
+            result = ground(profile, answer, blocks)
             usage = data.get('usage', {})
             result['usage'] = {k: usage[k] for k in ('prompt_tokens','completion_tokens','total_tokens') if type(usage.get(k)) is int and 0 <= usage[k] <= 10000000}
             return result

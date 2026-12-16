@@ -49,14 +49,20 @@ def prepare(manifest):
     remaining = 26 - (time.monotonic() - started)
     if remaining < 2:
         raise DossierAIError('Le délai de préparation est insuffisant pour lancer l’IA.')
-    result = request_ai(manifest['profile'], blocks, remaining)
+    diagnostics=[]
+    if manifest.get('fictional_benchmark') is True:
+        result=request_ai(manifest['profile'],blocks,remaining,diagnostics=diagnostics)
+    else:
+        result = request_ai(manifest['profile'], blocks, remaining)
     if not result['candidates']:
         raise DossierAIError('Aucun renseignement avec une source vérifiable n’a été repéré pour ce type de dossier. Aucun dossier n’a été produit.')
     result['source_documents']=[doc['name'] for doc in manifest['documents']]
     pdf = report_pdf(result)
     result['seconds'] = round(time.monotonic() - started, 3)
     result['documents'] = len(manifest['documents'])
-    return {'result': result, 'pdf': base64.b64encode(pdf).decode('ascii')}
+    output={'result': result, 'pdf': base64.b64encode(pdf).decode('ascii')}
+    if manifest.get('fictional_benchmark') is True:output['fixture_diagnostics']=diagnostics
+    return output
 
 
 def main():
