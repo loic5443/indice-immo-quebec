@@ -96,7 +96,8 @@ def ground(profile, answer, blocks):
             rejected += 1
             continue
         absence_number=field in {'contractor_license','business_number'} and bool(re.search(r'\baucun\b|\babsent\b|\bnon fourni\b|\bnon indiqué\b',normalized(value)))
-        if not meaningful(value) or absence_number or normalized(value) not in normalized(quote):
+        reference_not_address=field=='project_address' and bool(re.fullmatch(r'(?:projet|référence|dossier)\s*:.*',normalized(value)))
+        if not meaningful(value) or absence_number or reference_not_address or normalized(value) not in normalized(quote):
             rejected += 1
             continue
         if not block or normalized(quote) not in normalized(block['text']):

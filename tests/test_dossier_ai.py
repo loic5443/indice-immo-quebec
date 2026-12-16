@@ -27,6 +27,9 @@ class GroundingTests(unittest.TestCase):
         blocks=BLOCKS+[{'id':1,'text':'Total : 300,00 $ CAD','document':'avenant.pdf','location':'p. 2','ocr':False}]
         result=ground('expenses',{'candidates':[candidate('300,00 $ CAD')]},blocks)
         self.assertEqual(result['candidates'][0]['document'],'avenant.pdf')
+        absent=candidate('300,00 $ CAD');absent['block_id']=999
+        recovered=ground('expenses',{'candidates':[absent]},blocks)
+        self.assertEqual(recovered['candidates'][0]['document'],'avenant.pdf')
         ambiguous=blocks+[dict(blocks[1],id=2,document='autre.pdf')]
         self.assertEqual(ground('expenses',{'candidates':[candidate('300,00 $ CAD')]},ambiguous)['candidates'],[])
     def test_each_supported_domain_has_source_grounding(self):
@@ -165,6 +168,10 @@ class PreparationTests(unittest.TestCase):
         self.assertLess(output['result']['seconds'], 28)
         with patch('services.dossier_ai_worker.request_ai', return_value=ground('expenses', {'candidates': []}, BLOCKS)):
             with self.assertRaises(DossierAIError): worker_prepare({'profile': 'expenses', 'documents': [{'path': str(target), 'name': target.name}]})
+        insufficient=ground('expenses',{'candidates':[candidate()]},BLOCKS)
+        insufficient['rejected']=18
+        with patch('services.dossier_ai_worker.request_ai',return_value=insufficient):
+            with self.assertRaises(DossierAIError):worker_prepare({'profile':'expenses','documents':[{'path':str(target),'name':target.name}]})
 
     def test_unconfigured_ui_and_logged_out_ui_never_collect_files(self):
         from streamlit.testing.v1 import AppTest

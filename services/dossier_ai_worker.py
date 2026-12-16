@@ -56,6 +56,8 @@ def prepare(manifest):
         result = request_ai(manifest['profile'], blocks, remaining)
     if not result['candidates']:
         raise DossierAIError('Aucun renseignement avec une source vérifiable n’a été repéré pour ce type de dossier. Aucun dossier n’a été produit.')
+    if result.get('rejected',0)>=4 and len({c['field'] for c in result['candidates']})<2:
+        raise DossierAIError('Trop de propositions IA sont sans preuve vérifiable. Aucun dossier utilisable n’est annoncé. Réessayez plus tard ou fournissez des documents plus simples.')
     result['source_documents']=[doc['name'] for doc in manifest['documents']]
     pdf = report_pdf(result)
     result['seconds'] = round(time.monotonic() - started, 3)
