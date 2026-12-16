@@ -109,7 +109,8 @@ def _renovation_sources(found, blocks):
     if re.search(r'avenant (?:signé|accepté|approuvé)|acceptation du client\s*:\s*(?:oui|confirmée)', ' '.join(text.values())):return
     for field in ('quoted_cost','planned_date'):
         rows=[c for c in found if c['field']==field]
-        if {c['document'] for c in rows}!={orig,rev} or any(c['ocr'] for c in rows):continue
+        if not {orig,rev}.issubset({c['document'] for c in rows}) or any(c['ocr'] for c in rows):continue
+        if len({normalized(c['value']) for c in rows if c['document'] in (orig,rev)})!=2:continue
         if len({normalized(c['value']) for c in rows})!=2 or any(len({normalized(c['value']) for c in rows if c['document']==n})!=1 for n in (orig,rev)):continue
         for c in rows:
             if c['document']==orig and any(normalized(m[1])==normalized(c['value']) for m in re.finditer(patterns[field],text[orig],re.I)):
@@ -131,6 +132,28 @@ def ground(profile, answer, blocks):
         if not isinstance(field, str) or field not in PROFILES[profile]['fields'] or not isinstance(value, str) or not isinstance(quote, str) or not 1 <= len(value.strip()) <= 300 or not 1 <= len(quote.strip()) <= 600:
             rejected += 1
             continue
+        # Some responses give a page label instead of a quotation. Only recover
+        # a verbatim match with context. Table lines may span pages of one file.
+        if profile=='renovation' and block and re.fullmatch(r'p\.\s*\d+',quote.strip(),re.I):
+            if normalized(quote)!=normalized(block['location']) or len(value.strip())<4:
+                rejected+=1
+                continue
+            source=' '.join(block['text'].split())
+            value=' '.join(value.split()).rstrip('.')
+            match=re.search(r'(?<!\w)'+re.escape(value)+r'(?!\w)',source,re.I)
+            if not match and field=='materials':
+                hits=[]
+                for page in blocks:
+                    if page['document']!=block['document']:continue
+                    line=' '.join(page['text'].split())
+                    hit=re.search(r'(?<!\w)'+re.escape(value)+r'(?!\w)',line,re.I)
+                    if hit:hits.append((page,line,hit))
+                if len(hits)==1:block,source,match=hits[0]
+            if not match or (field=='client_reference' and not re.search(r'\bclient\s*:\s*$',source[:match.start()],re.I)):
+                rejected+=1
+                continue
+            value=match.group()
+            quote=source[max(0,match.start()-52):match.end()+32]
         absence_number=field in {'contractor_license','business_number'} and bool(re.search(r'\baucun\b|\babsent\b|\bnon fourni\b|\bnon indiqué\b',normalized(value)))
         reference_not_address=field=='project_address' and bool(re.fullmatch(r'(?:projet|référence|dossier)\s*:.*',normalized(value)))
         if not meaningful(value) or absence_number or reference_not_address or normalized(value) not in normalized(quote):
@@ -208,7 +231,7 @@ def request_ai(profile, blocks, timeout, env=None, post=None, diagnostics=None):
                          'planned_date : conserve les dates de début souhaitées initiales et révisées, sans les confondre avec une date de validité ou d’émission.')
     elif profile == 'supplier':
         instructions += ' email : conserve tous les courriels professionnels distincts trouvés dans les documents; leur rôle sera vérifié par l’utilisateur.'
-    instructions += ' Ne remplis pas un champ avec une mention d’absence comme NON INDIQUÉ, non fourni ou N/A. Omet ces propositions. Une citation doit rester courte et exacte.'
+    instructions += ' Ne remplis pas un champ avec une mention d’absence comme NON INDIQUÉ, non fourni ou N/A. Omet ces propositions. Le champ quote doit contenir le passage exact incluant value, jamais un numéro de page.'
     payload = {'model': env['CENLIO_DOCUMENT_AI_MODEL'].strip(), 'store': False,
                'instructions': instructions,
                'input': json.dumps({'fields': PROFILES[profile]['fields'], 'documents': blocks}, ensure_ascii=False),

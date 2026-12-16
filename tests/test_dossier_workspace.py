@@ -29,6 +29,15 @@ def fixture():
 
 
 class DocumentWorkflowTests(unittest.TestCase):
+    def test_page_label_requires_actual_text_on_same_page(self):
+        blocks=[dict(id=0,document='offre.pdf',location='p. 1',ocr=False,text='Entreprise : Artisan Québec. Référence : ABCD.')]
+        candidates=[dict(field=k,value=v,quote=q,block_id=0) for k,v,q in [
+            ('contractor','Artisan Québec','p. 1'),('contractor','Invention','p. 1'),
+            ('client_reference','ABCD','p. 1'),('contractor','Artisan Québec','p. 2')]]
+        result=ground('renovation',{'candidates':candidates},blocks)
+        self.assertEqual(result['rejected'],3)
+        self.assertEqual(result['candidates'][0]['quote'],blocks[0]['text'])
+
     def test_unsigned_revision_prefills_original_and_keeps_alternatives(self):
         blocks=[dict(id=i,document=str(i),location='p. 1',ocr=False,text=t) for i,t in enumerate([
             'Soumission R-11. Client : Projet Démo. Total de la soumission\n initiale : 18 396,00 $ CAD. Début souhaité : 2027-02-08.',
