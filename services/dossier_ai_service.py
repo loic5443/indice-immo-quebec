@@ -18,22 +18,16 @@ LOCK = threading.BoundedSemaphore(1)
 
 
 def pilot_allowed(actor, path, env=None):
-    env = dict(os.environ if env is None else env)
     if type(actor) is not int:
         return False
     with closing(SQLiteRepository(path)._connect()) as db:
-        user = db.execute('SELECT role,email FROM users WHERE id=?', (actor,)).fetchone()
-    if not user:
-        return False
-    allowed = {int(v.strip()) for v in env.get('CENLIO_DOCUMENT_AI_PILOT_USERS', '').split(',') if v.strip().isdigit()}
-    emails = {v.strip().casefold() for v in env.get('CENLIO_DOCUMENT_AI_PILOT_EMAILS','').split(',') if v.strip()}
-    return user['role'] == 'admin' or actor in allowed or user['email'].casefold() in emails
+        return db.execute('SELECT 1 FROM users WHERE id=?',(actor,)).fetchone() is not None
 
 
 def prepare(actor, path, profile, documents, consent=False, env=None, runner=None):
     env = dict(os.environ if env is None else env)
     if not pilot_allowed(actor, path, env):
-        raise PermissionError('Ce pilote est réservé aux comptes autorisés par Cenlio.')
+        raise PermissionError('Connectez-vous à votre compte Cenlio.')
     if not configured(env):
         raise DossierAIError('Le service IA n’est pas encore activé par Cenlio.')
     if consent is not True:

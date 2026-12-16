@@ -112,15 +112,16 @@ class PreparationTests(unittest.TestCase):
 
     def test_gate_consent_and_disabled_do_not_call_provider(self):
         runner = Mock()
-        with self.assertRaises(PermissionError): prepare(self.user, self.path, 'expenses', self.docs, True, ENV, runner)
+        with self.assertRaises(PermissionError): prepare(None, self.path, 'expenses', self.docs, True, ENV, runner)
         with self.assertRaises(DossierAIError): prepare(self.user, self.path, 'expenses', self.docs, False, self.env, runner)
         with self.assertRaises(DossierAIError): prepare(self.user, self.path, 'expenses', self.docs, True, dict(self.env, CENLIO_DOCUMENT_AI_ENABLED='0'), runner)
         runner.assert_not_called()
 
-    def test_pilot_email_only_grants_access_to_explicit_existing_account(self):
+    def test_free_account_needs_no_invitation(self):
         from services.dossier_ai_service import pilot_allowed
         self.assertTrue(pilot_allowed(self.user,self.path,{'CENLIO_DOCUMENT_AI_PILOT_EMAILS':'FICTIF@example.org'}))
-        self.assertFalse(pilot_allowed(self.user,self.path,{'CENLIO_DOCUMENT_AI_PILOT_EMAILS':'other@example.org'}))
+        self.assertTrue(pilot_allowed(self.user,self.path,{}))
+        self.assertFalse(pilot_allowed(-1,self.path,{}))
 
     def test_preparation_cleanup_limits_and_metadata_only(self):
         for i in range(3):
@@ -175,7 +176,7 @@ class PreparationTests(unittest.TestCase):
 
     def test_unconfigured_ui_and_logged_out_ui_never_collect_files(self):
         from streamlit.testing.v1 import AppTest
-        script = f"from pathlib import Path\nimport components.dossier_ai as page\npage.DATABASE_PATH=Path({str(self.path)!r})\npage.is_authenticated=lambda:True\npage.current_user=lambda:{{'id':{self.user}}}\npage.pilot_allowed=lambda *a:True\npage.configured=lambda:False\npage.show_dossier_ai()"
+        script = f"from pathlib import Path\nimport components.dossier_ai as page\npage.DATABASE_PATH=Path({str(self.path)!r})\npage.is_authenticated=lambda:True\npage.current_user=lambda:{{'id':{self.user}}}\npage.configured=lambda:False\npage.show_dossier_ai()"
         app = AppTest.from_string(script).run(timeout=20)
         self.assertEqual(list(app.exception), [])
         self.assertEqual(len(app.get('file_uploader')), 0)
@@ -186,7 +187,7 @@ class PreparationTests(unittest.TestCase):
 
     def test_configured_ui_and_owner_change_clear_previous_result(self):
         from streamlit.testing.v1 import AppTest
-        script = f"from pathlib import Path\nimport components.dossier_ai as page\npage.DATABASE_PATH=Path({str(self.path)!r})\npage.is_authenticated=lambda:True\npage.current_user=lambda:{{'id':{self.user}}}\npage.pilot_allowed=lambda *a:True\npage.configured=lambda:True\npage.show_dossier_ai()"
+        script = f"from pathlib import Path\nimport components.dossier_ai as page\npage.DATABASE_PATH=Path({str(self.path)!r})\npage.is_authenticated=lambda:True\npage.current_user=lambda:{{'id':{self.user}}}\npage.configured=lambda:True\npage.show_dossier_ai()"
         app = AppTest.from_string(script).run(timeout=20)
         self.assertEqual(list(app.exception), [])
         self.assertEqual(len(app.get('file_uploader')), 1)

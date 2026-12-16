@@ -10,9 +10,9 @@ def _example():
 
 def show_home():
     st.markdown('''<section class="cenlio-hero"><div class="cenlio-hero-main">
-      <p class="cenlio-kicker">POUR LES PROFESSIONNELS DU QUÉBEC</p>
-      <h1 class="hero-title">Moins de paperasse.<br>Plus de temps pour vos clients.</h1>
-      <p class="cenlio-lead">Vos soumissions, factures et reçus contiennent déjà les renseignements.
+      <p class="cenlio-kicker">POUR LES PARTICULIERS ET LES ENTREPRISES DU QUÉBEC</p>
+      <h1 class="hero-title">Moins de paperasse.<br>Vos dossiers en ordre.</h1>
+      <p class="cenlio-lead">Vous rénovez votre maison, gérez une PME ou faites de la tenue de livres? Déposez vos soumissions, factures ou reçus.
       Cenlio les rassemble dans un dossier clair, avec leurs sources. Vous vérifiez, puis vous téléchargez.</p>
       <div class="cenlio-pills"><span>Lecture assistée par IA</span><span>PDF prêt à vérifier</span><span>Espace privé</span></div>
       </div><div class="cenlio-preview" aria-label="Aperçu illustratif de dossier">
@@ -24,15 +24,15 @@ def show_home():
     left,right=st.columns([2,1])
     left.button('Préparer mon dossier',type='primary',on_click=go_to,args=('Dossiers IA',),key='home_document_ai',width='stretch')
     right.button('Voir un dossier exemple',on_click=_example,key='home_pro_demo',width='stretch')
-    st.caption('Pilote IA sur invitation · compte gratuit · aucun paiement déclenché pour découvrir les exemples.')
+    st.caption('Dossiers IA gratuits pour tous avec un compte. 3 essais par compte et 10 au total par jour. Exemples sans inscription.')
     st.markdown('<div class="cenlio-steps"><span><b>1</b> Déposez vos fichiers</span><span><b>2</b> Vérifiez les propositions</span><span><b>3</b> Gardez votre dossier</span></div>',unsafe_allow_html=True)
-    st.subheader('Le bon dossier pour votre travail')
+    st.subheader('Quel dossier voulez-vous préparer?')
     for col,title,text,tag in zip(st.columns(3),
         ('Travaux et rénovation','Factures et reçus','Fiche fournisseur'),
         ('Rassemblez le chantier, les travaux, le prix, les dates et les conditions d’une soumission. Les avenants restent visibles.',
          'Gardez une facture par ligne, avec son fournisseur, ses taxes et son total. Exportez les valeurs vérifiées en CSV.',
          'Préparez une fiche avec les coordonnées et la proposition reçue. Repérez les renseignements encore à confirmer.'),
-        ('ENTREPRENEURS','GESTION ET TENUE DE LIVRES','PME ET GESTION IMMOBILIÈRE')):
+        ('PARTICULIERS ET ENTREPRENEURS','GESTION ET TENUE DE LIVRES','PME ET GESTION IMMOBILIÈRE')):
         with col:
             with st.container(border=True):
                 st.caption(tag);st.subheader(title);st.write(text)

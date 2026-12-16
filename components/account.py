@@ -300,7 +300,9 @@ def show_account() -> None:
             st.caption("Le statut Premium est prévu techniquement; aucun paiement réel n'est activé.")
         return
 
-    if st.session_state.get('return_to_tool_after_auth') in {'Dossiers professionnels','Dossiers IA'}:
+    if st.session_state.get('return_to_tool_after_auth')=='Dossiers IA':
+        st.write('Dossiers IA gratuits pour tous. Connectez-vous ou créez un compte pour déposer vos documents et garder vos dossiers privés.')
+    elif st.session_state.get('return_to_tool_after_auth')=='Dossiers professionnels':
         st.write("Connectez-vous ou créez votre compte professionnel pour retrouver votre espace privé. L’exemple fictif reste gratuit, sans compte. La création de compte ne déclenche aucun abonnement.")
         st.caption("Cenlio Professionnel : 199 $ CA/mois, plus taxes applicables, pour un utilisateur et cinq nouveaux dossiers par période mensuelle. L’abonnement se choisit ensuite dans l’espace professionnel.")
     else:
@@ -332,7 +334,10 @@ def show_account() -> None:
             email = st.text_input("Adresse courriel", key="register_email")
             password = st.text_input("Mot de passe", type="password", key="register_password")
             confirmation = st.text_input("Confirmer le mot de passe", type="password")
-            if st.session_state.get('return_to_tool_after_auth') in {'Dossiers professionnels','Dossiers IA'}:
+            if st.session_state.get('return_to_tool_after_auth')=='Dossiers IA':
+                referral_code = invitation_code = ''
+                st.caption('Après votre inscription, vous retrouverez vos dossiers IA.')
+            elif st.session_state.get('return_to_tool_after_auth')=='Dossiers professionnels':
                 referral_code = ""
                 with st.expander('Vous avez reçu un code d’invitation?'):
                     invitation_code = st.text_input("Code d'invitation bêta (si requis)")

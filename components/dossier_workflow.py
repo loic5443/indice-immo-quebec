@@ -165,7 +165,7 @@ def show_workspace(path,user,enabled,allowed,examples):
         left,right=st.columns(2)
         left.button('Créer mon compte gratuit',type='primary',on_click=_account,args=(True,),key='dossier_ai_signup',width='stretch')
         right.button('J’ai déjà un compte',on_click=_account,key='dossier_ai_login',width='stretch')
-        st.caption('L’accès au pilote IA est accordé par Cenlio. Aucun paiement n’est déclenché à la création du compte.')
+        st.caption('Ouvert à tous avec un compte gratuit, sans carte. 3 essais par compte et 10 au total par jour UTC, échecs compris.')
         examples();return
     provider=provider_details()
     if st.session_state.get('dossier_ai_restore'):
@@ -180,7 +180,7 @@ def show_workspace(path,user,enabled,allowed,examples):
     prep,library=st.tabs(['Préparer un dossier','Mes dossiers'])
     with prep:
         if not allowed:
-            st.info('Votre compte est créé. Contactez contactcenlio@gmail.com pour activer votre essai du pilote.')
+            st.info('Reconnectez-vous pour retrouver votre espace privé.')
         elif enabled:
             st.markdown('### 1. Ajoutez vos documents')
             profile=st.selectbox('Quel dossier préparez-vous?',list(PROFILES),format_func=lambda p:LABELS[p],key='dossier_ai_profile')
@@ -188,7 +188,7 @@ def show_workspace(path,user,enabled,allowed,examples):
             st.text_input('Nom du dossier',max_chars=100,key='dossier_ai_label',help='Un repère interne suffit, sans nom complet de client.')
             generation=st.session_state.get('dossier_ai_generation',0)
             files=st.file_uploader('Glissez vos documents ici',type=['pdf','docx','txt','png','jpg','jpeg'],accept_multiple_files=True,key=f'dossier_ai_files_{generation}')
-            st.caption('1 à 3 fichiers · PDF, Word, texte ou photo · 4 Mo par fichier, 8 Mo au total. Pour les dépenses : une facture ou un reçu par fichier.')
+            st.caption('3 essais par compte et 10 au total par jour UTC, échecs compris. 1 à 3 fichiers · PDF, Word, texte ou photo · 4 Mo par fichier, 8 Mo au total. Pour les dépenses : une facture ou un reçu par fichier.')
             batch=_batch(profile,provider,files)
             if st.session_state.get('dossier_ai_batch')!=batch:
                 for key in ('dossier_ai_output','dossier_ai_selected','dossier_ai_review_pdf','dossier_ai_saved'):st.session_state.pop(key,None)

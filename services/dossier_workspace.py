@@ -56,7 +56,7 @@ def save(actor,path,label,result,*,consent=False,dossier_id=None,expected_versio
     if consent is not True:
         raise DossierAIError('Confirmez la conservation de ce dossier dans votre espace privé.')
     if not pilot_allowed(actor,path):
-        raise PermissionError('Ce pilote est réservé aux comptes autorisés.')
+        raise PermissionError('Connectez-vous à votre compte Cenlio.')
     data,payload,fingerprint=_payload(result,label)
     now=int(time.time())
     with closing(SQLiteRepository(path)._connect()) as db,db:

@@ -84,5 +84,5 @@ def show_sidebar() -> str:
     import os
     commercial = os.environ.get("IMMORADAR_BILLING_ENABLED") == "1"
     live = os.environ.get("IMMORADAR_BILLING_MODE") == "live"
-    st.sidebar.caption("Cenlio Professionnel · 199 $ CA/mois" if commercial and live else "Paiement en mode test" if commercial else "Bêta privée · Aucun paiement réel n’est activé.")
+    st.sidebar.caption("Immobilier professionnel · 199 $ CA/mois" if commercial and live else "Paiement en mode test" if commercial else "Bêta privée · Aucun paiement réel n’est activé.")
     return st.session_state.get("main_navigation", "Accueil")
