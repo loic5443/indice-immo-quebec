@@ -29,6 +29,23 @@ def fixture():
 
 
 class DocumentWorkflowTests(unittest.TestCase):
+    def test_unsigned_revision_prefills_original_and_keeps_alternatives(self):
+        blocks=[dict(id=i,document=str(i),location='p. 1',ocr=False,text=t) for i,t in enumerate([
+            'Soumission R-11. Client : Projet Démo. Total de la soumission\n initiale : 18 396,00 $ CAD. Début souhaité : 2027-02-08.',
+            'Avenant sans signature. Référence de soumission : R-11. Nouveau total taxes incluses 20 120,63 $ CAD. Début souhaité révisé : 2027-02-15.'])]
+        result=ground('renovation',{'candidates':[]},blocks)
+        choices={k:suggested_choice(result,k) for k in ('client_reference','quoted_cost','planned_date')}
+        self.assertEqual([result['candidates'][i]['value'] for i in choices.values()],['Projet Démo','18 396,00 $ CAD','2027-02-08'])
+        self.assertIn('contractor_license',result['missing'])
+        pdf=PdfReader(BytesIO(report_pdf(review(result,choices))))
+        text=' '.join(' '.join(p.extract_text() for p in pdf.pages).split())
+        self.assertIn('20 120,63',text)
+        self.assertIn('2027-02-15',text)
+        self.assertIn('DÉPARTAGER 2 11 0',text)
+        for change in ['Avenant signé','Avenant sans signature. Avenant accepté']:
+            revised=[blocks[0],dict(blocks[1],text=blocks[1]['text'].replace('Avenant sans signature',change))]
+            self.assertIsNone(suggested_choice(ground('renovation',{'candidates':[]},revised),'quoted_cost'))
+
     def test_amended_total_omitted_by_model_is_retained_but_budget_is_not(self):
         blocks=[{'id':0,'document':'avenant.pdf','location':'p. 1','ocr':False,'text':'Budget cible : 19 000,00 $ CAD. Nouveau total taxes incluses\n20 120,63 $ CAD. Avenant non signé.'}]
         result=ground('renovation',{'candidates':[]},blocks)

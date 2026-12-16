@@ -81,6 +81,41 @@ def meaningful(value):
         'absent', 'absente', 'inconnu', 'inconnue', 'à compléter', 'à confirmer', 'n/a', 'néant'}
 
 
+def _renovation_sources(found, blocks):
+    """Keep the original offer distinct from an explicitly unsigned amendment."""
+    documents={}
+    for b in blocks:
+        documents.setdefault(b['document'],[]).append(b['text'])
+    patterns={
+        'client_reference':r'(?:^|[.;\n])\s*(?:nom du client|client)\s*:\s*([^\n.;:]{1,100})(?=[.;\n]|$)',
+        'contractor_license':r'\blicence\s+RBQ\s*:\s*(\d{4}[- ]\d{4}[- ]\d{2})\b',
+        'quoted_cost':r'total de la soumission\s+initiale\s*:\s*(\d[\d ,.\u00a0\u202f]*\$\s*(?:CAD)?)',
+        'planned_date':r'début souhaité(?: révisé)?\s*:\s*(\d{4}-\d{2}-\d{2})\b'}
+    for b in blocks:
+        for field,pattern in patterns.items():
+            for m in re.finditer(pattern,b['text'],re.I):
+                v=m[1].strip()
+                if not meaningful(v) or len(found)>=40:continue
+                if field=='client_reference' and (not any(c.isalpha() for c in v) or re.match(r'aucun|non (?:précisé|communiqué)|sans objet',v,re.I)):continue
+                if any(c['field']==field and c['document']==b['document'] and normalized(c['value'])==normalized(v) for c in found):continue
+                found.append(dict(field=field,value=v,quote=m[0].strip()[:600],document=b['document'],location=b['location'],ocr=b['ocr']))
+    text={name:normalized(' '.join(parts)) for name,parts in documents.items()}
+    originals=[n for n,t in text.items() if 'total de la soumission initiale' in t]
+    revisions=[n for n,t in text.items() if 'avenant' in t and re.search(r'sans signature|avenant non signé|acceptation du client\s*:\s*non fournie',t)]
+    if len(originals)!=1 or len(revisions)!=1 or originals==revisions:return
+    orig,rev=originals[0],revisions[0]
+    ref=re.search(r'référence de soumission\s*:\s*([\w-]+)',text[rev])
+    if not ref or not re.search(r'(?<![\w-])'+re.escape(ref[1])+r'(?![\w-])',text[orig]):return
+    if re.search(r'avenant (?:signé|accepté|approuvé)|acceptation du client\s*:\s*(?:oui|confirmée)', ' '.join(text.values())):return
+    for field in ('quoted_cost','planned_date'):
+        rows=[c for c in found if c['field']==field]
+        if {c['document'] for c in rows}!={orig,rev} or any(c['ocr'] for c in rows):continue
+        if len({normalized(c['value']) for c in rows})!=2 or any(len({normalized(c['value']) for c in rows if c['document']==n})!=1 for n in (orig,rev)):continue
+        for c in rows:
+            if c['document']==orig and any(normalized(m[1])==normalized(c['value']) for m in re.finditer(patterns[field],text[orig],re.I)):
+                c['found_by']='original_offer'
+
+
 def ground(profile, answer, blocks):
     """Reject invented citations AND values absent from the cited passage."""
     if profile not in PROFILES or not isinstance(answer, dict) or set(answer) != {'candidates'} or not isinstance(answer['candidates'], list) or len(answer['candidates']) > 40:
@@ -123,6 +158,7 @@ def ground(profile, answer, blocks):
                 if len(value)>300 or any(c['field']=='quoted_cost' and normalized(value) in normalized(c['value']) for c in found):continue
                 if len(found)<40:
                     found.append({'field':'quoted_cost','value':value,'quote':match.group().strip(),'document':block['document'],'location':block['location'],'ocr':block['ocr'],'found_by':'amount_text_check'})
+        _renovation_sources(found,blocks)
     if profile == 'supplier':
         # Complement the model with exact text detection. Roles are deliberately
         # unconfirmed: additional addresses become choices, never auto-approved.

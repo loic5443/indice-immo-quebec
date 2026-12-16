@@ -17,7 +17,9 @@ def suggested_choice(result, field, indices=None):
     indices = range(len(result['candidates'])) if indices is None else indices
     matching = [i for i in indices if result['candidates'][i]['field']==field]
     unique = {normalized(result['candidates'][i]['value']) for i in matching}
-    return matching[0] if len(unique)==1 else None
+    if len(unique)==1:return matching[0]
+    originals=[i for i in matching if result['candidates'][i].get('found_by')=='original_offer']
+    return originals[0] if originals and len({result['candidates'][i]['value'] for i in originals})==1 else None
 
 
 def review_documents(result, selections, corrections=None):
@@ -97,7 +99,8 @@ def build_pdf(result):
            p('Sélection vérifiée par l’utilisateur, sans validation indépendante par Cenlio.' if result.get('reviewed') else 'BROUILLON IA NON VÉRIFIÉ - à vérifier avant utilisation.'),
            p('Document préparatoire. Aucun formulaire officiel, permis, admissibilité ou conformité n’est confirmé.'),Spacer(1,12)]
     pending=len(missing)
-    conflicts=len(result.get('conflicts',[]))
+    multi={'materials','work_description','exclusions'} if result['profile']=='renovation' else set()
+    conflicts=sum(key not in multi and not (result.get('reviewed') and any(c['field']==key for c in items)) for key in result.get('conflicts',[]))
     if wide:
         pending=sum(not any(c['field']==field and c['document']==name for c in items) for name in groups(result) for field in fields)
         conflicts=sum(len({normalized(c['value']) for c in items if c['field']==field and c['document']==name})>1 for name in groups(result) for field in fields if field!='taxes')
@@ -127,10 +130,15 @@ def build_pdf(result):
                 content=[p(fields[key],'Heading3')]
                 if not values:content.append(p('À compléter ou à confirmer.'))
                 for value,refs in values.items():content.append(p(value+'  ['+', '.join(refs)+']'))
-                if len({normalized(v) for v in values})>1:content.append(p('Plusieurs valeurs : confirmer celle à retenir.'))
+                if key not in multi and len({normalized(v) for v in values})>1:content.append(p('Plusieurs valeurs : confirmer celle à retenir.'))
                 story.append(KeepTogether(content))
     story.append(p('À compléter et à confirmer','Heading2'))
     if missing:story.append(p('Renseignements à compléter : '+', '.join(missing)+'.'))
+    if any(c.get('found_by')=='original_offer' for c in result['candidates']):
+        story.append(p('Un avenant sans acceptation établie figure au dossier. Vérifiez la version applicable avant tout engagement.'))
+        for key in ('quoted_cost','planned_date'):
+            alternatives=list(dict.fromkeys(c['value'] for c in result['candidates'] if c['field']==key))
+            if len(alternatives)>1:story.append(p(fields[key]+' (versions des documents) : '+' / '.join(alternatives)))
     for line in profile['checks']:story.append(p('• '+line))
     story += [Spacer(1,14),p('Sources et extraits','Heading1'),p('Chaque référence renvoie au document lu. La présence dans un document ne confirme pas sa véracité.')]
     for ref,c in indexed:

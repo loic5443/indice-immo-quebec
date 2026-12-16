@@ -27,6 +27,11 @@ def _batch(profile,provider,files):
 def _field(result,field,indices,key,previous=None):
     matching=[i for i in indices if result['candidates'][i]['field']==field]
     default=suggested_choice(result,field,indices)
+    if not result.get('reviewed') and default is not None and result['candidates'][default].get('found_by')=='original_offer':
+        st.info('Soumission initiale proposée. L’acceptation de l’avenant n’est pas établie. Vérifiez les deux versions avant de confirmer.')
+        for i in matching:
+            c=result['candidates'][i]
+            st.text(c['document']+' · '+c['value'])
     if result.get('reviewed') and previous is None:default=None
     if previous:
         default=next((i for i in matching if result['candidates'][i]['value']==previous.get('value')),default)
@@ -43,6 +48,8 @@ def _field(result,field,indices,key,previous=None):
                 if c.get('found_by')=='amount_text_check':st.caption('Total révisé repéré dans le texte : vérifiez les conditions de l’avenant avant de le retenir.')
             correction=st.text_input('Remplacer cette valeur',value=previous.get('value','') if previous and previous.get('origin')=='manual' else '',max_chars=300,key=key+'_manual')
         return chosen,correction
+    if field=='contractor_license':
+        st.caption('Licence non repérée. Demandez le numéro RBQ à l’entreprise si nécessaire. Vous pouvez continuer sans ce numéro.')
     correction=st.text_input(label+' — à compléter',value=previous.get('value','') if previous else '',max_chars=300,key=key+'_manual')
     return None,correction
 
@@ -59,7 +66,7 @@ def _results(user,path):
     a.metric('Documents',len(groups(result)))
     b.metric('Champs proposés',len({v['field'] for v in result['candidates']}))
     c.metric('Traitement',f"{result.get('seconds',0):.1f} s")
-    st.caption('Les valeurs uniques sont préremplies. Les valeurs différentes restent à départager. Vérifiez les sources avant de confirmer.')
+    st.caption('Les valeurs uniques sont préremplies. Vérifiez les propositions et les autres valeurs disponibles. Vérifiez les sources avant de confirmer.')
     if result.get('rejected'):st.caption(f"{result['rejected']} proposition(s) sans preuve suffisante ont été écartées.")
     st.download_button('Voir le brouillon PDF',output['pdf'],'Cenlio-brouillon.pdf','application/pdf',key=key+'_draft')
     selections,corrections={},{}
