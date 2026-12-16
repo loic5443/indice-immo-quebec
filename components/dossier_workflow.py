@@ -40,6 +40,7 @@ def _field(result,field,indices,key,previous=None):
                 c=result['candidates'][i]
                 st.text(c['document']+' · '+c['location']+' : '+c['quote'])
                 if c.get('found_by')=='text_check':st.caption('Courriel repéré dans le texte : vérifiez à qui il appartient.')
+                if c.get('found_by')=='amount_text_check':st.caption('Total révisé repéré dans le texte : vérifiez les conditions de l’avenant avant de le retenir.')
             correction=st.text_input('Remplacer cette valeur',value=previous.get('value','') if previous and previous.get('origin')=='manual' else '',max_chars=300,key=key+'_manual')
         return chosen,correction
     correction=st.text_input(label+' — à compléter',value=previous.get('value','') if previous else '',max_chars=300,key=key+'_manual')

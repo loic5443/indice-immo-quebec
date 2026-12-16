@@ -111,6 +111,16 @@ def ground(profile, answer, blocks):
                 'document': block['document'], 'location': block['location'], 'ocr': block['ocr']}
         if item not in found:
             found.append(item)
+    if profile == 'renovation':
+        # Preserve explicitly labelled amended totals even if the model omits
+        # one. A target budget or a before-tax line is never inferred as a total.
+        pattern=r'Nouveau total(?:\s+taxes incluses)?\s*:?\s*(\d[\d \u00a0\u202f,.]*\$\s*(?:CAD)?)'
+        for block in blocks:
+            for match in re.finditer(pattern,block['text'],re.IGNORECASE):
+                value=match.group(1).strip()
+                if len(value)>300 or any(c['field']=='quoted_cost' and normalized(value) in normalized(c['value']) for c in found):continue
+                if len(found)<40:
+                    found.append({'field':'quoted_cost','value':value,'quote':match.group().strip(),'document':block['document'],'location':block['location'],'ocr':block['ocr'],'found_by':'amount_text_check'})
     if profile == 'supplier':
         # Complement the model with exact text detection. Roles are deliberately
         # unconfirmed: additional addresses become choices, never auto-approved.

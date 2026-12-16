@@ -140,6 +140,7 @@ def build_pdf(result):
         else:
             content += [p('Source : '+c['document']+', '+c['location']+(' - lecture d’image' if c.get('ocr') else '')),p('Extrait : '+c['quote'])]
             if c.get('found_by')=='text_check':content.append(p('Courriel repéré dans le texte : son rôle reste à confirmer.'))
+            if c.get('found_by')=='amount_text_check':content.append(p('Total révisé repéré dans le texte : les conditions d’acceptation de l’avenant restent à confirmer.'))
         story.append(KeepTogether(content))
     out=BytesIO()
     def footer(canvas,doc):

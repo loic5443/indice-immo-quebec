@@ -29,6 +29,13 @@ def fixture():
 
 
 class DocumentWorkflowTests(unittest.TestCase):
+    def test_amended_total_omitted_by_model_is_retained_but_budget_is_not(self):
+        blocks=[{'id':0,'document':'avenant.pdf','location':'p. 1','ocr':False,'text':'Budget cible : 19 000,00 $ CAD. Nouveau total taxes incluses\n20 120,63 $ CAD. Avenant non signé.'}]
+        result=ground('renovation',{'candidates':[]},blocks)
+        self.assertEqual([c['value'] for c in result['candidates']],['20 120,63 $ CAD'])
+        self.assertFalse(result['reviewed'])
+        self.assertEqual(result['candidates'][0]['document'],'avenant.pdf')
+
     def test_renovation_preserves_multiple_work_lines_and_absent_licence(self):
         blocks=[{'id':0,'document':'soumission.pdf','location':'p. 1','ocr':False,'text':'Armoires et pose. Peinture. Aucun numéro de licence réel.'}]
         result=ground('renovation',{'candidates':[{'field':field,'value':value,'quote':value,'block_id':0} for field,value in [('materials','Armoires et pose'),('materials','Peinture'),('contractor_license','Aucun numéro de licence réel')]]},blocks)
