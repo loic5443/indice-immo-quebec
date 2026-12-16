@@ -29,7 +29,17 @@ async def lifespan(app):
             app.state.annual_ready=True
     except BillingError:
         logging.getLogger('uvicorn.error').warning('Cenlio: professional catalog not available; checkout remains verified server-side.')
-    yield
+    import asyncio
+    from contextlib import suppress
+    from services.capacity_alert import monitor
+    task=asyncio.create_task(monitor(DATABASE_PATH)) if os.environ.get('CENLIO_CAPACITY_EMAIL')=='1' else None
+    try:
+        yield
+    finally:
+        if task:
+            task.cancel()
+            with suppress(asyncio.CancelledError):
+                await task
 
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)

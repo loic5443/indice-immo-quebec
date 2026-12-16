@@ -55,7 +55,7 @@ def _show_role_data_admin(actor):
 
 @st.fragment(run_every=30)
 def _capacity(actor):
- from services.ai_capacity import dashboard,SITE_LIMIT,ACCOUNT_LIMIT
+ from services.ai_capacity import dashboard,SITE_LIMIT,ACCOUNT_LIMIT,ALERT_AT,FREE_LIMIT
  d=dashboard(actor,DATABASE_PATH)
  st.subheader("Dossiers IA · capacité du jour")
  left,mid,right=st.columns(3)
@@ -63,8 +63,9 @@ def _capacity(actor):
  mid.metric("Essais restants",f"{d['remaining']} / {SITE_LIMIT}")
  right.metric("Échecs ou interruptions",d['failed'])
  st.progress(min(1.,d['attempts']/SITE_LIMIT))
- if d['remaining']<=2: st.error("Capacité critique. Vérifiez le forfait Groq et les plafonds Cenlio avant de lancer de nouveaux essais.")
- elif d['remaining']<=4: st.warning("La journée est déjà remplie à 60 % ou plus. Vérifiez la capacité avant les prochaines invitations.")
+ st.caption(f"Essais gratuits encore possibles sur le site : {d['free_remaining']} / {FREE_LIMIT}. Alerte à {ALERT_AT} tentatives : {d['alert']}.")
+ if d['attempts']>=ALERT_AT: st.error("Capacité critique. Vérifiez le forfait Groq et les plafonds Cenlio avant de lancer de nouveaux essais.")
+ elif d['attempts']>=SITE_LIMIT*0.6: st.warning("La journée est déjà remplie à 60 % ou plus. Vérifiez la capacité avant les prochaines invitations.")
  if d['subscribers']*ACCOUNT_LIMIT>SITE_LIMIT:
   st.warning("Le site ne peut pas garantir le maximum quotidien à tous les abonnés en même temps.")
  st.caption(f"{d['pending']} en cours · {d['paid_attempts']} tentatives abonnées mesurées · {d['saved']} nouveaux dossiers conservés. Remise à zéro le {d['reset']} (Québec). Actualisation toutes les 30 secondes sur cette page.")

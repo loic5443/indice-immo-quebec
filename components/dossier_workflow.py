@@ -202,7 +202,7 @@ def show_workspace(path,user,enabled,allowed,examples):
             st.text_input('Nom du dossier',max_chars=100,key='dossier_ai_label',help='Un repère interne suffit, sans nom complet de client.')
             generation=st.session_state.get('dossier_ai_generation',0)
             files=st.file_uploader('Glissez vos documents ici',type=['pdf','docx','txt','png','jpg','jpeg'],accept_multiple_files=True,key=f'dossier_ai_files_{generation}')
-            st.caption('Un seul brouillon gratuit par compte. Ensuite, abonnement requis. Limite de 3 tentatives par compte et 10 pour le site par jour UTC, échecs compris. 1 à 3 fichiers · PDF, Word, texte ou photo · 4 Mo par fichier, 8 Mo au total. Pour les dépenses : une facture ou un reçu par fichier.')
+            st.caption('Un seul brouillon gratuit par compte. Ensuite, abonnement requis. Limite de 3 tentatives par compte et 30 pour tout le site par jour UTC, dont 10 réservées aux abonnés, échecs compris. 1 à 3 fichiers · PDF, Word, texte ou photo · 4 Mo par fichier, 8 Mo au total. Pour les dépenses : une facture ou un reçu par fichier.')
             batch=_batch(profile,provider,files)
             if st.session_state.get('dossier_ai_batch')!=batch:
                 for key in ('dossier_ai_output','dossier_ai_selected','dossier_ai_review_pdf','dossier_ai_saved'):st.session_state.pop(key,None)
@@ -211,7 +211,7 @@ def show_workspace(path,user,enabled,allowed,examples):
                 st.write('Le texte extrait et les noms de fichiers sont envoyés à '+provider['name']+' pour préparer les champs. Le traitement peut avoir lieu hors Québec. N’ajoutez ni NAS, informations bancaires, pièces d’identité ni documents médicaux.')
                 st.write(provider['privacy'])
                 st.write('Les fichiers temporaires sont supprimés après lecture. Le résultat reste dans cette session; seul un enregistrement demandé par vous conserve les valeurs et extraits dans votre compte. Vous pouvez exporter ou supprimer vos dossiers.')
-                st.write('Pilote : 3 tentatives par compte et 10 au total par jour UTC, échecs compris. La préparation vise moins de 30 secondes pour des fichiers lisibles; le transfert et votre vérification sont exclus. Un dépassement arrête la demande.')
+                st.write('Pilote : 3 tentatives par compte et 30 pour tout le site par jour UTC, dont 10 réservées aux abonnés, échecs compris. La préparation vise moins de 30 secondes pour des fichiers lisibles; le transfert et votre vérification sont exclus. Un dépassement arrête la demande.')
                 st.link_button('Données traitées par '+provider['name'],provider['data_url'])
             consent=st.checkbox('Je suis autorisé à utiliser ces documents et j’accepte la transmission de leur texte à '+provider['name']+'.',key=f'dossier_ai_consent_{batch}')
             if st.button('Préparer mon dossier',type='primary',disabled=state=='used' or not files or not consent,key='dossier_ai_prepare'):

@@ -11,7 +11,7 @@ import tempfile
 import threading
 import time
 from repositories.sqlite_repository import SQLiteRepository
-from services.ai_capacity import ACCOUNT_LIMIT,SITE_LIMIT,log_totals
+from services.ai_capacity import ACCOUNT_LIMIT,SITE_LIMIT,FREE_LIMIT,ALERT_AT,log_totals
 from services.dossier_ai import PROFILES, DossierAIError, configured, provider_details
 
 CONSENT_VERSION = 'document-ai-2026-12-12-v1'
@@ -80,15 +80,20 @@ def prepare(actor, path, profile, documents, consent=False, env=None, runner=Non
             if tier=='used':
                 raise DossierAIError('Votre premier dossier est déjà préparé ou en cours. Un abonnement professionnel est nécessaire pour un nouveau dossier.')
             count = db.execute('SELECT COUNT(*) FROM document_ai_attempts WHERE user_id=? AND started_at>=?', (actor, today)).fetchone()[0]
-            global_count = db.execute('SELECT COUNT(*) FROM document_ai_attempts WHERE started_at>=?', (today,)).fetchone()[0]
+            global_count,free_count=db.execute('SELECT COUNT(*),COUNT(*) FILTER (WHERE COALESCE(paid,0)=0) FROM document_ai_attempts WHERE started_at>=?',(today,)).fetchone()
+            trial_full=tier!='paid' and free_count>=FREE_LIMIT
             # All attempts count, including failures; no unlimited paid retries.
-            if count >= ACCOUNT_LIMIT or global_count >= SITE_LIMIT:
+            if count >= ACCOUNT_LIMIT or global_count >= SITE_LIMIT or trial_full:
                 from datetime import datetime, timezone
                 from zoneinfo import ZoneInfo
                 reset=datetime.fromtimestamp(today+86400,timezone.utc).astimezone(ZoneInfo('America/Toronto')).strftime('%H h %M')
+                if trial_full and global_count<SITE_LIMIT:
+                    raise DossierAIError(f'Les essais gratuits du jour sont épuisés. Votre essai reste disponible à partir de {reset} (Québec).')
                 who='du site' if global_count>=SITE_LIMIT else 'de votre compte'
                 raise DossierAIError(f'La limite quotidienne {who} est atteinte. Réessayez à {reset} (heure du Québec).')
             attempt = db.execute('INSERT INTO document_ai_attempts(user_id,profile,started_at,consent_version,paid) VALUES(?,?,?,?,?)', (actor, profile, now, CONSENT_VERSION+'-'+provider_details(env)['id'],int(tier=='paid'))).lastrowid
+            if global_count+1>=ALERT_AT:
+                db.execute('INSERT OR IGNORE INTO ai_capacity_alerts(day_utc) VALUES(?)',(today,))
         with tempfile.TemporaryDirectory(prefix='cenlio-ai-') as folder:
             manifest = {'profile': profile, 'documents': []}
             for index, doc in enumerate(documents):

@@ -133,9 +133,9 @@ class PreparationTests(unittest.TestCase):
             start=db.execute('SELECT started_at FROM document_ai_attempts').fetchone()[0]
             db.execute("INSERT INTO document_ai_attempts(user_id,profile,started_at,status,consent_version) VALUES(?, 'expenses',?,'failed','test')",(self.user,start))
         s=dashboard(self.user,self.path,start)
-        self.assertEqual((s['attempts'],s['remaining'],s['prepared'],s['failed'],s['tokens']),(2,8,1,1,1600))
+        self.assertEqual((s['attempts'],s['remaining'],s['prepared'],s['failed'],s['tokens']),(2,28,1,1,1600))
         tomorrow=dashboard(self.user,self.path,start+86400)
-        self.assertEqual((tomorrow['remaining'],tomorrow['total'],tomorrow['month']),(10,1,1))
+        self.assertEqual((tomorrow['remaining'],tomorrow['total'],tomorrow['month']),(30,1,1))
 
     def test_preparation_cleanup_limits_and_metadata_only(self):
         for i in range(1):
@@ -211,17 +211,41 @@ class PreparationTests(unittest.TestCase):
         self.assertEqual(list(app.exception), [])
         self.assertNotIn('dossier_ai_output', app.session_state)
 
+    def test_reserve_and_alert(self):
+        import time
+        from services.capacity_alert import deliver
+        now=int(time.time())
+        create_user('Autre','test-reserve@example.org','Password-123456!',self.path)
+        with closing(SQLiteRepository(self.path)._connect()) as db,db:
+            db.executemany("INSERT INTO document_ai_attempts(user_id,profile,started_at,consent_version,paid) VALUES(2,'supplier',?,'test',?)",[(now,0)]*20+[(now,1)]*3)
+        with self.assertRaisesRegex(DossierAIError,'essais gratuits'):
+            prepare(self.user,self.path,'expenses',self.docs,True,self.env,self.runner)
+        sender=Mock()
+        self.assertFalse(deliver(self.path,{},now,sender))
+        with closing(SQLiteRepository(self.path)._connect()) as db,db:
+            db.execute("INSERT INTO billing_accounts(user_id,customer_id,mode,status,access_until,period_start,purchased_offer) VALUES(1,'cus_test','test','active',?,?,'professional')",(now+86400,now-100))
+        prepare(self.user,self.path,'expenses',self.docs,True,self.env,self.runner)
+        self.assertTrue(deliver(self.path,{},now,sender))
+        self.assertFalse(deliver(self.path,{},now+120,sender))
+        sender.assert_called_once()
+        self.assertIn('24/30',sender.call_args.args[1])
+        self.assertEqual(sender.call_args.args[0],'contactcenlio@gmail.com')
+        with closing(SQLiteRepository(self.path)._connect()) as db,db:
+            db.executemany("INSERT INTO document_ai_attempts(user_id,profile,started_at,consent_version,paid) VALUES(2,'supplier',?,'test',1)",[(now,)]*6)
+        with self.assertRaisesRegex(DossierAIError,'du site'):
+            prepare(self.user,self.path,'expenses',self.docs,True,self.env,self.runner)
+
     def test_global_cap_export_and_account_deletion_are_scoped(self):
         from services.privacy_service import export_user_data, delete_account
         import time
         create_user('Autre', 'autre@example.org', 'Password-123456!', self.path)
         other = SQLiteRepository(self.path).get_user_by_email('autre@example.org')['id']
         with closing(SQLiteRepository(self.path)._connect()) as db, db:
-            for i in range(10):
+            for i in range(30):
                 db.execute('INSERT INTO document_ai_attempts(user_id,profile,started_at,consent_version) VALUES(?,?,?,?)', (other, 'supplier', int(time.time()), 'test'))
         with self.assertRaises(DossierAIError): prepare(self.user, self.path, 'expenses', self.docs, True, self.env, self.runner)
         self.assertEqual(json.loads(export_user_data(self.user, self.path))['document_ai_attempts'], [])
-        self.assertEqual(len(json.loads(export_user_data(other, self.path))['document_ai_attempts']), 10)
+        self.assertEqual(len(json.loads(export_user_data(other, self.path))['document_ai_attempts']), 30)
         self.assertTrue(delete_account(other, self.path))
         with closing(SQLiteRepository(self.path)._connect()) as db:
             self.assertEqual(db.execute('SELECT COUNT(*) FROM document_ai_attempts').fetchone()[0], 0)

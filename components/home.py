@@ -24,7 +24,7 @@ def show_home():
     left,right=st.columns([2,1])
     left.button('Préparer mon dossier',type='primary',on_click=go_to,args=('Dossiers IA',),key='home_document_ai',width='stretch')
     right.button('Voir un dossier exemple',on_click=_example,key='home_pro_demo',width='stretch')
-    st.caption('Exemples sans inscription. Premier dossier IA gratuit par compte, puis 199 $ CA/mois ou 999 $ CA/an, taxes en sus. Limite de 3 tentatives par compte et 10 au total par jour UTC.')
+    st.caption('Exemples sans inscription. Premier dossier IA gratuit par compte, puis 199 $ CA/mois ou 999 $ CA/an, taxes en sus. Limite de 3 tentatives par compte et 30 pour tout le site par jour UTC, dont 10 réservées aux abonnés.')
     st.markdown('<div class="cenlio-steps"><span><b>1</b> Déposez vos fichiers</span><span><b>2</b> Vérifiez les propositions</span><span><b>3</b> Gardez votre dossier</span></div>',unsafe_allow_html=True)
     st.subheader('Quel dossier voulez-vous préparer?')
     for col,title,text,tag in zip(st.columns(3),

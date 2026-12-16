@@ -79,7 +79,7 @@ def _billing(user):
     if not account or account['status'] in {'none','canceled','incomplete_expired'}:
         plan=st.radio('Facturation', ['199 $ CA par mois','999 $ CA par an'],key='pro_frequency')
         annual=plan.startswith('999')
-        st.caption('Un utilisateur. 5 nouveaux dossiers immobiliers par mois et accès aux dossiers IA. IA limitée à 3 tentatives par compte et 10 pour tout le site par jour UTC, échecs compris. Disponibilité non garantie. Aucune facturation de dépassement.')
+        st.caption('Un utilisateur. 5 nouveaux dossiers immobiliers par mois et accès aux dossiers IA. IA limitée à 3 tentatives par compte et 30 pour tout le site par jour UTC, dont 10 réservées aux abonnés, échecs compris. Disponibilité non garantie. Aucune facturation de dépassement.')
         accepted = st.checkbox(f'J’accepte le paiement de {plan}, taxes en sus, avec renouvellement automatique. Annulation du renouvellement dans la facturation.', key='pro_conditions_'+str(annual))
         st.markdown('[Conditions](/conditions) · [Confidentialité](/confidentialite)')
         if st.button('Choisir Cenlio Professionnel — '+plan, disabled=not accepted, key='pro_checkout', type='primary'):
