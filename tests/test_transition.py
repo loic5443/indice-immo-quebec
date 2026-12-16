@@ -141,6 +141,27 @@ class TransitionAccessTests(unittest.TestCase):
             _save_subscription(db,subscription,billing_config(ENV))
         with self.assertRaises(PermissionError):service.allowance(1,self.db)
 
+    def test_verified_annual_subscription_maps_only_exact_pro_offer(self):
+        price={'id':'price_pro','lookup_key':PRO_LOOKUP_KEY,'unit_amount':99900,'currency':'cad','recurring':{'interval':'year','interval_count':1}}
+        subscription={'id':'sub_pro','customer':'cus_pro','livemode':False,'status':'active','metadata':{'immoradar_user_id':'1','cenlio_offer':'professional','cenlio_interval':'year'},'latest_invoice':{'status':'paid','livemode':False,'customer':'cus_pro'},'items':{'data':[{'price':price,'quantity':1,'current_period_start':self.now-20,'current_period_end':self.now+2000}]}}
+        with closing(SQLiteRepository(self.db)._connect()) as db,db:
+            db.execute("INSERT OR IGNORE INTO annual_professional_prices VALUES('price_pro','test',?)",(self.now,))
+            _save_subscription(db,subscription,billing_config(ENV))
+        self.assertEqual(service.allowance(1,self.db),5)
+        from services.dossier_ai_service import access_state
+        self.assertEqual(access_state(1,self.db),'paid')
+        subscription['latest_invoice']['status']='open'
+        with closing(SQLiteRepository(self.db)._connect()) as db,db:
+            db.execute("INSERT OR IGNORE INTO annual_professional_prices VALUES('price_pro','test',?)",(self.now,))
+            _save_subscription(db,subscription,billing_config(ENV))
+        with self.assertRaises(PermissionError):service.allowance(1,self.db)
+        subscription['latest_invoice']['status']='paid'
+        price['unit_amount']=1499
+        with closing(SQLiteRepository(self.db)._connect()) as db,db:
+            db.execute("INSERT OR IGNORE INTO annual_professional_prices VALUES('price_pro','test',?)",(self.now,))
+            _save_subscription(db,subscription,billing_config(ENV))
+        with self.assertRaises(PermissionError):service.allowance(1,self.db)
+
     def test_professional_checkout_uses_exact_price_and_no_affiliate(self):
         price={'id':'price_pro','lookup_key':PRO_LOOKUP_KEY,'unit_amount':19900,'currency':'cad','recurring':{'interval':'month','interval_count':1},'active':True,'livemode':False,'type':'recurring'}
         with closing(SQLiteRepository(self.db)._connect()) as db,db:
@@ -157,6 +178,23 @@ class TransitionAccessTests(unittest.TestCase):
         self.assertIn('pros=1',payload['success_url'])
         price['unit_amount']=100
         with self.assertRaises(BillingError):create_checkout(2,self.db,ENV,client,offer='professional')
+
+    def test_annual_checkout_uses_exact_price_and_no_affiliate(self):
+        price={'id':'price_pro','lookup_key':PRO_LOOKUP_KEY,'unit_amount':99900,'currency':'cad','recurring':{'interval':'year','interval_count':1},'active':True,'livemode':False,'type':'recurring'}
+        with closing(SQLiteRepository(self.db)._connect()) as db,db:
+            db.execute("INSERT INTO annual_professional_prices VALUES('price_pro','test',?)",(self.now,))
+        sessions=SimpleNamespace(create=Mock(return_value={'id':'cs_pro','url':'https://checkout.stripe.com/pro','line_items':{'data':[{'quantity':1,'price':price}]}}))
+        client=SimpleNamespace(v1=SimpleNamespace(prices=SimpleNamespace(list=Mock(return_value={'data':[price]}),retrieve=Mock(return_value=price)),customers=SimpleNamespace(create=Mock(return_value={'id':'cus_2'})),subscriptions=SimpleNamespace(list=Mock(return_value={'data':[],'has_more':False})),checkout=SimpleNamespace(sessions=sessions)))
+        url=create_checkout(2,self.db,ENV,client,offer='professional_annual')
+        payload=sessions.create.call_args.args[0]
+        self.assertIn('checkout.stripe.com',url)
+        self.assertEqual(payload['line_items'][0]['price_data']['unit_amount'],99900)
+        self.assertEqual(payload['line_items'][0]['price_data']['recurring'],{'interval':'year'})
+        self.assertEqual(payload['metadata'],{'cenlio_offer':'professional','cenlio_interval':'year'})
+        self.assertNotIn('payment_method_types',payload)
+        self.assertIn('pros=1',payload['success_url'])
+        price['unit_amount']=100
+        with self.assertRaises(BillingError):create_checkout(2,self.db,ENV,client,offer='professional_annual')
 
     def test_catalog_preflight_expires_unpaid_session_and_cleans_customer(self):
         price={'id':'price_inline','unit_amount':19900,'currency':'cad','recurring':{'interval':'month','interval_count':1},'active':False,'livemode':False}

@@ -1,3 +1,4 @@
+from contextlib import closing
 import hashlib
 import hmac
 import json
@@ -26,7 +27,7 @@ class SandboxWebhookTests(unittest.TestCase):
         for database in (self.production, self.qa):
             initialize_database(database)
             create_user("Test", "qa@example.test", "a-valid-test-password", database)
-        with sqlite3.connect(self.qa) as connection:
+        with closing(sqlite3.connect(self.qa)) as connection, connection:
             connection.execute("INSERT INTO billing_accounts(user_id,customer_id,mode) VALUES(1,'cus_qa','test')")
         self.env = {
             "IMMORADAR_STRIPE_QA_WEBHOOK_ENABLED": "1",
@@ -95,13 +96,13 @@ class SandboxWebhookTests(unittest.TestCase):
         handler.assert_not_called()
 
     def test_shell_database_permissions_change_only_fixed_qa_file(self):
-        with patch("scripts.render_server.os.chown") as chown:
+        with patch("scripts.render_server.os.chown", create=True) as chown:
             prepare_sandbox_database(self.production, 1000, 1000)
         chown.assert_called_once_with(self.qa, 1000, 1000)
         self.assertEqual(self.qa.stat().st_mode & 0o777, 0o600)
         self.qa.unlink()
         self.qa.symlink_to(self.production)
-        with patch("scripts.render_server.os.chown") as chown, self.assertRaises(ValueError):
+        with patch("scripts.render_server.os.chown", create=True) as chown, self.assertRaises(ValueError):
             prepare_sandbox_database(self.production, 1000, 1000)
         chown.assert_not_called()
 

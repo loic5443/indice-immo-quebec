@@ -24,6 +24,21 @@ def pilot_allowed(actor, path, env=None):
         return db.execute('SELECT 1 FROM users WHERE id=?',(actor,)).fetchone() is not None
 
 
+def _access_state(db,actor,now):
+    from services.transition_service import _access
+    try:
+        _access(db,actor,now)
+        return 'paid'
+    except PermissionError:
+        used=db.execute("SELECT 1 FROM document_ai_attempts WHERE user_id=? AND (status='prepared' OR (status='reserved' AND started_at>?)) LIMIT 1",(actor,now-90)).fetchone()
+        return 'used' if used else 'trial'
+
+
+def access_state(actor,path):
+    with closing(SQLiteRepository(path)._connect()) as db:
+        return _access_state(db,actor,int(time.time()))
+
+
 def prepare(actor, path, profile, documents, consent=False, env=None, runner=None):
     env = dict(os.environ if env is None else env)
     if not pilot_allowed(actor, path, env):
@@ -59,6 +74,8 @@ def prepare(actor, path, profile, documents, consent=False, env=None, runner=Non
         today = now - now % 86400
         with closing(SQLiteRepository(path)._connect()) as db, db:
             db.execute('BEGIN IMMEDIATE')
+            if _access_state(db,actor,now)=='used':
+                raise DossierAIError('Votre premier dossier est déjà préparé ou en cours. Un abonnement professionnel est nécessaire pour un nouveau dossier.')
             count = db.execute('SELECT COUNT(*) FROM document_ai_attempts WHERE user_id=? AND started_at>=?', (actor, today)).fetchone()[0]
             global_count = db.execute('SELECT COUNT(*) FROM document_ai_attempts WHERE started_at>=?', (today,)).fetchone()[0]
             # All attempts count, including failures; no unlimited paid retries.

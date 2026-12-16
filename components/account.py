@@ -301,10 +301,10 @@ def show_account() -> None:
         return
 
     if st.session_state.get('return_to_tool_after_auth')=='Dossiers IA':
-        st.write('Dossiers IA gratuits pour tous. Connectez-vous ou créez un compte pour déposer vos documents et garder vos dossiers privés.')
+        st.write('Premier dossier IA gratuit par compte. Connectez-vous ou créez un compte pour déposer vos documents et garder vos dossiers privés.')
     elif st.session_state.get('return_to_tool_after_auth')=='Dossiers professionnels':
         st.write("Connectez-vous ou créez votre compte professionnel pour retrouver votre espace privé. L’exemple fictif reste gratuit, sans compte. La création de compte ne déclenche aucun abonnement.")
-        st.caption("Cenlio Professionnel : 199 $ CA/mois, plus taxes applicables, pour un utilisateur et cinq nouveaux dossiers par période mensuelle. L’abonnement se choisit ensuite dans l’espace professionnel.")
+        st.caption("Cenlio Professionnel : 199 $ CA/mois ou 999 $ CA/an, plus taxes applicables, pour un utilisateur et cinq nouveaux dossiers par période mensuelle. L’abonnement se choisit ensuite dans l’espace professionnel.")
     else:
         st.write("Créez votre compte par courriel pour essayer les outils et sauvegarder vos analyses, ou connectez-vous. Un premier résultat est offert par outil; Premium débloque de nouveaux calculs.")
     from components.password_recovery import show_recovery

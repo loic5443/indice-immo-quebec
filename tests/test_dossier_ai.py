@@ -124,14 +124,14 @@ class PreparationTests(unittest.TestCase):
         self.assertFalse(pilot_allowed(-1,self.path,{}))
 
     def test_preparation_cleanup_limits_and_metadata_only(self):
-        for i in range(3):
+        for i in range(1):
             output = prepare(self.user, self.path, 'expenses', self.docs, True, self.env, self.runner)
             self.assertTrue(output['pdf'].startswith(b'%PDF'))
             self.assertFalse(self.temp_manifest.exists())
         with self.assertRaises(DossierAIError): prepare(self.user, self.path, 'expenses', self.docs, True, self.env, self.runner)
         with closing(SQLiteRepository(self.path)._connect()) as db:
             rows = [dict(r) for r in db.execute('SELECT * FROM document_ai_attempts')]
-        self.assertEqual(len(rows), 3)
+        self.assertEqual(len(rows), 1)
         self.assertNotIn('125,00', json.dumps(rows))
         self.assertTrue(all(r['status'] == 'prepared' for r in rows))
 

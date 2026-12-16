@@ -172,8 +172,13 @@ def show_workspace(path,user,enabled,allowed,examples):
         left,right=st.columns(2)
         left.button('Créer mon compte gratuit',type='primary',on_click=_account,args=(True,),key='dossier_ai_signup',width='stretch')
         right.button('J’ai déjà un compte',on_click=_account,key='dossier_ai_login',width='stretch')
-        st.caption('Ouvert à tous avec un compte gratuit, sans carte. 3 essais par compte et 10 au total par jour UTC, échecs compris.')
+        st.caption('Un premier dossier IA gratuit par compte, sans carte. Ensuite, 199 $ CA/mois ou 999 $ CA/an, plus taxes.')
         examples();return
+    from services.dossier_ai_service import access_state
+    from components.transition import _billing
+    from components.billing import handle_billing_return
+    handle_billing_return(user,path)
+    state=access_state(owner,path)
     provider=provider_details()
     if st.session_state.get('dossier_ai_restore'):
         restored=workspace.load(user['id'],path,st.session_state.pop('dossier_ai_restore'))
@@ -188,6 +193,8 @@ def show_workspace(path,user,enabled,allowed,examples):
     with prep:
         if not allowed:
             st.info('Reconnectez-vous pour retrouver votre espace privé.')
+        elif state=='used' and not st.session_state.get('dossier_ai_output'):
+            st.info('Votre essai est utilisé ou en cours. Vos dossiers enregistrés restent disponibles dans Mes dossiers.')
         elif enabled:
             st.markdown('### 1. Ajoutez vos documents')
             profile=st.selectbox('Quel dossier préparez-vous?',list(PROFILES),format_func=lambda p:LABELS[p],key='dossier_ai_profile', filter_mode=None)
@@ -195,7 +202,7 @@ def show_workspace(path,user,enabled,allowed,examples):
             st.text_input('Nom du dossier',max_chars=100,key='dossier_ai_label',help='Un repère interne suffit, sans nom complet de client.')
             generation=st.session_state.get('dossier_ai_generation',0)
             files=st.file_uploader('Glissez vos documents ici',type=['pdf','docx','txt','png','jpg','jpeg'],accept_multiple_files=True,key=f'dossier_ai_files_{generation}')
-            st.caption('3 essais par compte et 10 au total par jour UTC, échecs compris. 1 à 3 fichiers · PDF, Word, texte ou photo · 4 Mo par fichier, 8 Mo au total. Pour les dépenses : une facture ou un reçu par fichier.')
+            st.caption('Un seul brouillon gratuit par compte. Ensuite, abonnement requis. Limite de 3 tentatives par compte et 10 pour le site par jour UTC, échecs compris. 1 à 3 fichiers · PDF, Word, texte ou photo · 4 Mo par fichier, 8 Mo au total. Pour les dépenses : une facture ou un reçu par fichier.')
             batch=_batch(profile,provider,files)
             if st.session_state.get('dossier_ai_batch')!=batch:
                 for key in ('dossier_ai_output','dossier_ai_selected','dossier_ai_review_pdf','dossier_ai_saved'):st.session_state.pop(key,None)
@@ -207,7 +214,7 @@ def show_workspace(path,user,enabled,allowed,examples):
                 st.write('Pilote : 3 tentatives par compte et 10 au total par jour UTC, échecs compris. La préparation vise moins de 30 secondes pour des fichiers lisibles; le transfert et votre vérification sont exclus. Un dépassement arrête la demande.')
                 st.link_button('Données traitées par '+provider['name'],provider['data_url'])
             consent=st.checkbox('Je suis autorisé à utiliser ces documents et j’accepte la transmission de leur texte à '+provider['name']+'.',key=f'dossier_ai_consent_{batch}')
-            if st.button('Préparer mon dossier',type='primary',disabled=not files or not consent,key='dossier_ai_prepare'):
+            if st.button('Préparer mon dossier',type='primary',disabled=state=='used' or not files or not consent,key='dossier_ai_prepare'):
                 for key in ('dossier_ai_output','dossier_ai_selected','dossier_ai_review_pdf','dossier_ai_saved'):st.session_state.pop(key,None)
                 try:
                     with st.spinner('Lecture des documents, préparation des champs et du PDF…'):
@@ -220,6 +227,11 @@ def show_workspace(path,user,enabled,allowed,examples):
                 for key in list(st.session_state):
                     if key.startswith('dossier_ai_') and key!='dossier_ai_owner':del st.session_state[key]
                 st.session_state['dossier_ai_generation']=generation+1;st.rerun()
+        if allowed and enabled:
+            state=access_state(owner,path)
+            title={'used':'Préparer un autre dossier','paid':'Gérer mon abonnement','trial':'Voir les abonnements'}[state]
+            with st.expander(title+' · 199 $ CA/mois ou 999 $ CA/an',expanded=state=='used'):
+                _billing(user)
         examples()
     with library:_library(user,path)
     st.caption('Cenlio prépare un dossier de travail. Vous confirmez les renseignements, puis utilisez les formulaires et validations requis dans votre métier.')

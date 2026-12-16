@@ -101,7 +101,7 @@ def prepare_streamlit():
     html = re.sub(r'<html\b[^>]*>', '<html lang="fr-CA">', html, count=1)
     fallback = '''<noscript><main style="max-width:900px;margin:3rem auto;padding:1rem;font-family:system-ui;color:#172033;background:white">
 <h1>Cenlio — Moins de paperasse. Un dossier plus clair.</h1>
-<p>Préparez le calendrier de l’argent, comparez les retards de vente et remettez un rapport PDF à votre client. Cenlio Professionnel : 199 $ CA/mois, pour un utilisateur et cinq nouveaux dossiers par période mensuelle. Taxes applicables en sus. <a href="/professionnels">Voir l’offre professionnelle et l’exemple sans compte</a>.</p>
+<p>Préparez le calendrier de l’argent, comparez les retards de vente et remettez un rapport PDF à votre client. Cenlio Professionnel : 199 $ CA/mois ou 999 $ CA/an, pour un utilisateur et cinq nouveaux dossiers par période mensuelle. Taxes applicables en sus. <a href="/professionnels">Voir l’offre professionnelle et l’exemple sans compte</a>.</p>
 <p>Préparez votre projet immobilier au Québec : estimez votre budget d’achat, comprenez les repères de valeur d’une propriété et comparez deux offres hypothécaires.</p>
 <p>Ces guides et vidéos fonctionnent sans compte et sans JavaScript :</p><ul>
 <li><a href="/budget-achat-maison-quebec">Jusqu’à quel prix pouvez-vous acheter?</a></li>

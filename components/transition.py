@@ -77,16 +77,19 @@ def _billing(user):
         if portal and portal[0] == user['id']:
             st.link_button('Ouvrir la facturation sécurisée', portal[1])
     if not account or account['status'] in {'none','canceled','incomplete_expired'}:
-        accepted = st.checkbox('J’accepte les conditions : 199 $ CA par mois, taxes applicables en sus, renouvellement automatique, cinq nouveaux dossiers par période. Annulation du renouvellement dans la facturation.', key='pro_conditions')
+        plan=st.radio('Facturation', ['199 $ CA par mois','999 $ CA par an'],key='pro_frequency')
+        annual=plan.startswith('999')
+        st.caption('Un utilisateur. 5 nouveaux dossiers immobiliers par mois et accès aux dossiers IA. IA limitée à 3 tentatives par compte et 10 pour tout le site par jour UTC, échecs compris. Disponibilité non garantie. Aucune facturation de dépassement.')
+        accepted = st.checkbox(f'J’accepte le paiement de {plan}, taxes en sus, avec renouvellement automatique. Annulation du renouvellement dans la facturation.', key='pro_conditions_'+str(annual))
         st.markdown('[Conditions](/conditions) · [Confidentialité](/confidentialite)')
-        if st.button('Choisir Cenlio Professionnel — 199 $ CA/mois', disabled=not accepted, key='pro_checkout', type='primary'):
+        if st.button('Choisir Cenlio Professionnel — '+plan, disabled=not accepted, key='pro_checkout', type='primary'):
             try:
-                url = create_checkout(user['id'], DATABASE_PATH, offer='professional')
-                st.session_state['pro_checkout_link'] = (user['id'],url)
+                url = create_checkout(user['id'], DATABASE_PATH, offer='professional_annual' if annual else 'professional')
+                st.session_state['pro_checkout_link'] = (user['id'],url,plan)
             except BillingError as error:
                 st.error(str(error))
         checkout = st.session_state.get('pro_checkout_link')
-        if checkout and checkout[0] == user['id']:
+        if accepted and checkout and len(checkout)==3 and checkout[0] == user['id'] and checkout[2]==plan:
             st.link_button('Continuer vers Stripe', checkout[1], type='primary')
     elif account['purchased_offer'] != 'professional':
         st.info('Vous avez un abonnement individuel. Contactez Cenlio pour passer à l’offre professionnelle sans cumuler deux abonnements.')
@@ -118,8 +121,8 @@ def show_transition():
         demo_raw=st.session_state.get('document_demo_result',(None,example()))[1]
         _results(demo_raw, 'Exemple fictif — une famille change de maison', demo=True)
     with offer_tab:
-        st.subheader('Cenlio Professionnel · 199 $ CA/mois')
-        st.write('Un utilisateur. Cinq nouveaux dossiers par période mensuelle de facturation. Les dossiers non utilisés ne sont pas reportés. Mises à jour et scénarios inclus sur vos dossiers existants tant que l’abonnement est actif.')
+        st.subheader('Cenlio Professionnel · 199 $ CA/mois ou 999 $ CA/an')
+        st.write('Un utilisateur. Cinq nouveaux dossiers immobiliers par mois et accès aux Dossiers IA. Les dossiers non utilisés ne sont pas reportés. Mises à jour et scénarios inclus sur vos dossiers existants tant que l’abonnement est actif.')
         st.write('Chaque dossier comprend le produit net de vente, le calendrier d’argent, les retards de vente de 30, 60 et 90 jours, le scénario de prix inférieur, le budget après achat, les sources et le rapport PDF.')
         st.write('Après une annulation : consultation, téléchargement et suppression de vos dossiers conservés. Aucun frais de dépassement automatique. Pour plusieurs utilisateurs ou davantage de dossiers : sur devis.')
         with st.expander('Est-ce que 199 $ par mois en vaut la peine pour mon travail?'):

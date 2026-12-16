@@ -13,6 +13,16 @@ def _access(db, actor, now):
     account = db.execute('SELECT * FROM billing_accounts WHERE user_id=?', (actor,)).fetchone()
     if not account or account['purchased_offer'] != 'professional' or account['mode'] != os.environ.get('IMMORADAR_BILLING_MODE', 'test') or account['status'] != 'active' or account['access_until'] <= now or not 0 < account['period_start'] <= now:
         raise PermissionError('Un abonnement professionnel actif est nécessaire. Actualisez votre abonnement si le paiement vient d’être effectué.')
+    if db.execute('SELECT 1 FROM annual_professional_prices WHERE price_id=? AND mode=?',(account['purchased_price_id'],account['mode'])).fetchone():
+        from datetime import datetime,timezone
+        from calendar import monthrange
+        anchor=datetime.fromtimestamp(account['period_start'],timezone.utc)
+        account=dict(account)
+        for offset in range(1,12):
+            y,m=divmod(anchor.month-1+offset,12)
+            boundary=anchor.replace(year=anchor.year+y,month=m+1,day=min(anchor.day,monthrange(anchor.year+y,m+1)[1])).timestamp()
+            if boundary>now:break
+            account['period_start']=int(boundary)
     return account
 
 

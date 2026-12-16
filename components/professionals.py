@@ -29,7 +29,7 @@ def _proposal(row):
 
 def show_professionals():
     st.title('Équipes et demandes professionnelles')
-    st.write('L’offre Cenlio Professionnel à 199 $ CA/mois comprend cinq nouveaux dossiers vendre pour acheter, pour un utilisateur.')
+    st.write('L’offre Cenlio Professionnel à 199 $ CA/mois ou 999 $ CA/an comprend cinq nouveaux dossiers vendre pour acheter, pour un utilisateur.')
     st.button('Voir les dossiers professionnels et l’offre à 199 $', on_click=go_to, args=('Dossiers professionnels',), type='primary')
     st.caption('Pour plusieurs utilisateurs ou davantage de dossiers : demandez une proposition adaptée. La visibilité commanditée reste sur devis, sans audience ni résultat garantis.')
     st.caption('Les licences d’équipe en libre-service, les placements commandités et le réseau de mise en relation ne sont pas encore actifs. Les dossiers professionnels individuels sont une offre distincte.')
