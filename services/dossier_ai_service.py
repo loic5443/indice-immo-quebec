@@ -11,6 +11,7 @@ import tempfile
 import threading
 import time
 from repositories.sqlite_repository import SQLiteRepository
+from services.ai_capacity import ACCOUNT_LIMIT,SITE_LIMIT,log_totals
 from services.dossier_ai import PROFILES, DossierAIError, configured, provider_details
 
 CONSENT_VERSION = 'document-ai-2026-12-12-v1'
@@ -68,20 +69,26 @@ def prepare(actor, path, profile, documents, consent=False, env=None, runner=Non
     if not LOCK.acquire(blocking=False):
         raise DossierAIError('Une préparation est en cours. Réessayez dans un instant.')
     attempt = None
+    tokens=(None,None)
     started = time.monotonic()
     try:
         now = int(time.time())
         today = now - now % 86400
         with closing(SQLiteRepository(path)._connect()) as db, db:
             db.execute('BEGIN IMMEDIATE')
-            if _access_state(db,actor,now)=='used':
+            tier=_access_state(db,actor,now)
+            if tier=='used':
                 raise DossierAIError('Votre premier dossier est déjà préparé ou en cours. Un abonnement professionnel est nécessaire pour un nouveau dossier.')
             count = db.execute('SELECT COUNT(*) FROM document_ai_attempts WHERE user_id=? AND started_at>=?', (actor, today)).fetchone()[0]
             global_count = db.execute('SELECT COUNT(*) FROM document_ai_attempts WHERE started_at>=?', (today,)).fetchone()[0]
             # All attempts count, including failures; no unlimited paid retries.
-            if count >= 3 or global_count >= 10:
-                raise DossierAIError('La limite quotidienne du pilote est atteinte : trois essais par compte et dix au total (jour UTC).')
-            attempt = db.execute('INSERT INTO document_ai_attempts(user_id,profile,started_at,consent_version) VALUES(?,?,?,?)', (actor, profile, now, CONSENT_VERSION+'-'+provider_details(env)['id'])).lastrowid
+            if count >= ACCOUNT_LIMIT or global_count >= SITE_LIMIT:
+                from datetime import datetime, timezone
+                from zoneinfo import ZoneInfo
+                reset=datetime.fromtimestamp(today+86400,timezone.utc).astimezone(ZoneInfo('America/Toronto')).strftime('%H h %M')
+                who='du site' if global_count>=SITE_LIMIT else 'de votre compte'
+                raise DossierAIError(f'La limite quotidienne {who} est atteinte. Réessayez à {reset} (heure du Québec).')
+            attempt = db.execute('INSERT INTO document_ai_attempts(user_id,profile,started_at,consent_version,paid) VALUES(?,?,?,?,?)', (actor, profile, now, CONSENT_VERSION+'-'+provider_details(env)['id'],int(tier=='paid'))).lastrowid
         with tempfile.TemporaryDirectory(prefix='cenlio-ai-') as folder:
             manifest = {'profile': profile, 'documents': []}
             for index, doc in enumerate(documents):
@@ -114,6 +121,9 @@ def prepare(actor, path, profile, documents, consent=False, env=None, runner=Non
         if elapsed >= 29:
             raise DossierAIError('La préparation a dépassé le délai rapide. Aucun résultat n’est présenté comme terminé en moins de 30 secondes.')
         data['result']['seconds'] = round(elapsed, 3)
+        usage=data['result'].get('usage') or {}
+        if all(type(usage.get(k)) is int and 0<=usage[k]<=10000000 for k in ('prompt_tokens','completion_tokens')):
+            tokens=(usage['prompt_tokens'],usage['completion_tokens'])
         status = 'prepared'
         return data
     except Exception:
@@ -123,7 +133,8 @@ def prepare(actor, path, profile, documents, consent=False, env=None, runner=Non
         try:
             if attempt is not None:
                 with closing(SQLiteRepository(path)._connect()) as db, db:
-                    db.execute('UPDATE document_ai_attempts SET status=?,seconds=? WHERE id=? AND user_id=?',
-                               (locals().get('status', 'failed'), round(time.monotonic()-started, 3), attempt, actor))
+                    db.execute('UPDATE document_ai_attempts SET status=?,seconds=?,input_tokens=?,output_tokens=? WHERE id=? AND user_id=?',
+                               (locals().get('status', 'failed'), round(time.monotonic()-started, 3), *tokens, attempt, actor))
+                log_totals(path)
         finally:
             LOCK.release()

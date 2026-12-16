@@ -16,6 +16,8 @@ from services.legal_pages import router as legal_router
 @asynccontextmanager
 async def lifespan(app):
     initialize_database(DATABASE_PATH)
+    from services.ai_capacity import log_totals
+    log_totals(DATABASE_PATH)
     app.state.professional_offer_ready = False
     app.state.annual_ready=False
     try:

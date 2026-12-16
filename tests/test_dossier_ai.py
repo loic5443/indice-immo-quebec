@@ -123,6 +123,20 @@ class PreparationTests(unittest.TestCase):
         self.assertTrue(pilot_allowed(self.user,self.path,{}))
         self.assertFalse(pilot_allowed(-1,self.path,{}))
 
+    def test_meter_private_counts_and_utc_day(self):
+        from services.ai_capacity import dashboard
+        with self.assertRaises(PermissionError):dashboard(self.user,self.path)
+        self.result['usage']={'prompt_tokens':1200,'completion_tokens':400}
+        prepare(self.user,self.path,'expenses',self.docs,True,self.env,self.runner)
+        with closing(SQLiteRepository(self.path)._connect()) as db,db:
+            db.execute("UPDATE users SET role='admin' WHERE id=?",(self.user,))
+            start=db.execute('SELECT started_at FROM document_ai_attempts').fetchone()[0]
+            db.execute("INSERT INTO document_ai_attempts(user_id,profile,started_at,status,consent_version) VALUES(?, 'expenses',?,'failed','test')",(self.user,start))
+        s=dashboard(self.user,self.path,start)
+        self.assertEqual((s['attempts'],s['remaining'],s['prepared'],s['failed'],s['tokens']),(2,8,1,1,1600))
+        tomorrow=dashboard(self.user,self.path,start+86400)
+        self.assertEqual((tomorrow['remaining'],tomorrow['total'],tomorrow['month']),(10,1,1))
+
     def test_preparation_cleanup_limits_and_metadata_only(self):
         for i in range(1):
             output = prepare(self.user, self.path, 'expenses', self.docs, True, self.env, self.runner)

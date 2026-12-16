@@ -53,12 +53,35 @@ def _show_role_data_admin(actor):
       else: remove_local_cache(actor,DATABASE_PATH,item['territory_code']);st.success("Cache local retiré; les analyses utilisateur sont conservées.");st.rerun()
   except Exception: st.info("Actualisez d’abord la liste officielle des municipalités.")
 
+@st.fragment(run_every=30)
+def _capacity(actor):
+ from services.ai_capacity import dashboard,SITE_LIMIT,ACCOUNT_LIMIT
+ d=dashboard(actor,DATABASE_PATH)
+ st.subheader("Dossiers IA · capacité du jour")
+ left,mid,right=st.columns(3)
+ left.metric("Brouillons réussis",d['prepared'])
+ mid.metric("Essais restants",f"{d['remaining']} / {SITE_LIMIT}")
+ right.metric("Échecs ou interruptions",d['failed'])
+ st.progress(min(1.,d['attempts']/SITE_LIMIT))
+ if d['remaining']<=2: st.error("Capacité critique. Vérifiez le forfait Groq et les plafonds Cenlio avant de lancer de nouveaux essais.")
+ elif d['remaining']<=4: st.warning("La journée est déjà remplie à 60 % ou plus. Vérifiez la capacité avant les prochaines invitations.")
+ if d['subscribers']*ACCOUNT_LIMIT>SITE_LIMIT:
+  st.warning("Le site ne peut pas garantir le maximum quotidien à tous les abonnés en même temps.")
+ st.caption(f"{d['pending']} en cours · {d['paid_attempts']} tentatives abonnées mesurées · {d['saved']} nouveaux dossiers conservés. Remise à zéro le {d['reset']} (Québec). Actualisation toutes les 30 secondes sur cette page.")
+ st.write(f"Sur 30 jours UTC, {d['month']} brouillons pour {d['accounts']} comptes, dont {d['month_paid']} brouillons identifiés comme payants pour {d['paid_users']} comptes. Abonnements professionnels actifs en production : {d['subscribers']}.")
+ st.caption(f"Historique disponible : {d['total']} brouillons, tests sur compte inclus. Un brouillon ne prouve pas le téléchargement du PDF final. Les démonstrations automatiques hors compte sont exclues.")
+ st.caption(f"Groq · {d['tokens']} unités de texte relevées sur {d['measured']} traitements aujourd’hui. Mesure partielle depuis installation du compteur. Les plafonds du fournisseur restent distincts.")
+ st.link_button("Consulter les limites Groq", "https://console.groq.com/settings/limits")
+ if d['week']: st.dataframe(d['week'],hide_index=True,width='stretch')
+
+
 def show_admin():
  if not is_authenticated() or current_user().get("role")!="admin": st.error("Accès Administration refusé.");return
  repo=SQLiteRepository(DATABASE_PATH); actor=current_user()["id"]
  with repo._connect() as c:
   settings=dict(c.execute("SELECT * FROM beta_settings WHERE id=1").fetchone()); accounts=c.execute("SELECT COUNT(*) FROM users").fetchone()[0]
  st.html("<h1>Administration</h1>")
+ _capacity(actor)
  with st.expander("Paiements à vérifier",expanded=True):
   reviews=open_reviews(actor,DATABASE_PATH)
   if not reviews: st.caption("Aucun dossier de facturation en attente de vérification.")
