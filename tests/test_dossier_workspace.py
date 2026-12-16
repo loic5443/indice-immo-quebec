@@ -146,3 +146,14 @@ class WorkspacePrivacyTests(unittest.TestCase):
         next(b for b in app.button if b.label=='Enregistrer dans mes dossiers').click().run(timeout=20)
         self.assertEqual(list(app.exception),[])
         self.assertEqual(len(store.list_dossiers(self.a,self.path)),1)
+        identifier=store.list_dossiers(self.a,self.path)[0]['id']
+        restored=AppTest.from_string(f"from pathlib import Path\nfrom components.dossier_workflow import show_workspace\nshow_workspace(Path({str(self.path)!r}),{{'id':{self.a}}},True,True,lambda:None)")
+        restored.session_state['dossier_ai_owner']=self.a
+        restored.session_state['dossier_ai_restore']=identifier
+        restored.run(timeout=20)
+        self.assertEqual(list(restored.exception),[])
+        self.assertEqual(restored.session_state['dossier_ai_saved']['id'],identifier)
+        self.assertEqual(restored.session_state['dossier_ai_output']['result']['label'],'Factures test')
+        self.assertEqual([r['Total et devise indiqués'] for r in expense_rows(restored.session_state['dossier_ai_output']['result'])],['125,00 $ CAD','250,00 $ CAD'])
+        with closing(SQLiteRepository(self.path)._connect()) as db:
+            self.assertEqual(db.execute('SELECT COUNT(*) FROM document_ai_attempts').fetchone()[0],0)

@@ -183,7 +183,8 @@ def show_workspace(path,user,enabled,allowed,examples):
         elif enabled:
             st.markdown('### 1. Ajoutez vos documents')
             profile=st.selectbox('Quel dossier préparez-vous?',list(PROFILES),format_func=lambda p:LABELS[p],key='dossier_ai_profile')
-            st.text_input('Nom du dossier',value='Mon dossier',max_chars=100,key='dossier_ai_label',help='Un repère interne suffit, sans nom complet de client.')
+            st.session_state.setdefault('dossier_ai_label','Mon dossier')
+            st.text_input('Nom du dossier',max_chars=100,key='dossier_ai_label',help='Un repère interne suffit, sans nom complet de client.')
             generation=st.session_state.get('dossier_ai_generation',0)
             files=st.file_uploader('Glissez vos documents ici',type=['pdf','docx','txt','png','jpg','jpeg'],accept_multiple_files=True,key=f'dossier_ai_files_{generation}')
             st.caption('1 à 3 fichiers · PDF, Word, texte ou photo · 4 Mo par fichier, 8 Mo au total. Pour les dépenses : une facture ou un reçu par fichier.')

@@ -10,14 +10,14 @@ from services.dossier_ai_service import pilot_allowed, prepare
 
 def _show_examples():
     from services.dossier_ai_examples import packs, archive
-    with st.expander('Voir un dossier exemple, sans envoyer de documents', expanded=st.session_state.pop('dossier_examples_open',False)):
+    with st.expander('Voir un dossier exemple, sans envoyer de documents', expanded=st.session_state.pop('dossier_examples_open',False),key='document_examples_expander'):
         st.write('Ces exemples reproduisent la forme de documents clients : soumission de plusieurs pages, tableaux, avenant, factures, présentation fournisseur et photo de reçu. Les noms, coordonnées et transactions sont inventés.')
         examples = packs()
         example_profile = st.selectbox('Ensemble à examiner', list(examples), format_func=lambda p: examples[p]['title'], key='document_examples_profile')
         pack = examples[example_profile]
-        st.download_button('Télécharger les trois documents et le guide', archive(example_profile), f'Cenlio-exemples-{example_profile}.zip', 'application/zip', key='document_examples_zip_'+example_profile)
+        st.download_button('Télécharger les trois documents et le guide', archive(example_profile), f'Cenlio-exemples-{example_profile}.zip', 'application/zip', key='document_examples_zip_'+example_profile,on_click='ignore')
         for index, (name, data) in enumerate(pack['documents']):
-            st.download_button('Ouvrir / télécharger : '+name, data, name, 'image/jpeg' if name.endswith('.jpg') else 'application/pdf', key=f'document_examples_{example_profile}_{index}')
+            st.download_button('Ouvrir / télécharger : '+name, data, name, 'image/jpeg' if name.endswith('.jpg') else 'application/pdf', key=f'document_examples_{example_profile}_{index}',on_click='ignore')
         st.caption('Ces documents sont des entrées de test. Les points ci-dessous sont une référence préparée par Cenlio, pas des résultats produits par une IA.')
         for line in pack['checks']:
             st.text('• '+line)
@@ -39,10 +39,10 @@ def _show_examples():
                     usage = case['result'].get('usage',{})
                     if usage.get('total_tokens'):
                         st.write(f"Consommation mesurée : {usage['total_tokens']} unités de texte, entrée et sortie comprises.")
-                    st.download_button('Télécharger le brouillon du véritable essai IA', (live_folder/(example_profile+'.pdf')).read_bytes(), 'Cenlio-essai-IA-'+example_profile+'.pdf', 'application/pdf', key='ai_real_pdf_'+example_profile)
+                    st.download_button('Télécharger le brouillon du véritable essai IA', (live_folder/(example_profile+'.pdf')).read_bytes(), 'Cenlio-essai-IA-'+example_profile+'.pdf', 'application/pdf', key='ai_real_pdf_'+example_profile,on_click='ignore')
                 elif case:
                     st.warning('Le test réel de cet ensemble n’a pas abouti : '+case['error'])
-                st.download_button('Télécharger les mesures des essais fictifs', json.dumps(live_report,ensure_ascii=False,indent=2),'Cenlio-mesures-IA-fictives.json','application/json',key='ai_real_measurements')
+                st.download_button('Télécharger les mesures des essais fictifs', json.dumps(live_report,ensure_ascii=False,indent=2),'Cenlio-mesures-IA-fictives.json','application/json',key='ai_real_measurements',on_click='ignore')
             except (ValueError,KeyError,OSError):
                 pass
 
