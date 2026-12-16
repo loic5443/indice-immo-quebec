@@ -15,12 +15,12 @@
 [data-testid="stAppViewContainer"] .main .block-container { max-width: 1180px; padding: 3.2rem 3rem 4.5rem; }
 
 [data-testid="stSidebar"] { background: var(--navy); border-right: 1px solid rgba(255,255,255,0.08); }
-[data-testid="stSidebar"] * { color: #f8fafc !important; }
+[data-testid="stSidebar"] :is(.sidebar-brand, [data-testid="stRadio"] label, [data-testid="stRadio"] label p, [data-testid="stSidebarHeader"] button) { color: #153941 !important; -webkit-text-fill-color: currentColor !important; }
 .brand-mark { background: linear-gradient(135deg, #3b82f6, #d89a32); width: 34px; height: 34px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; font-size: 12px; }
 .sidebar-brand { display: inline-block; margin: 0 0 0 0.55rem; font-size: 1.35rem; vertical-align: middle; }
-.sidebar-tagline { color: #b4c3d8 !important; font-size: 0.84rem; margin-top: 0.6rem; }
+.sidebar-tagline { color: #405b63 !important; font-size: 0.84rem; margin-top: 0.6rem; }
 [data-testid="stSidebar"] [data-testid="stRadio"] label { padding: 0.55rem 0.65rem; border-radius: 8px; margin: 0.12rem 0; }
-[data-testid="stSidebar"] [data-testid="stRadio"] label:hover { background: rgba(255,255,255,0.09); }
+[data-testid="stSidebar"] [data-testid="stRadio"] label:hover { background: #e3f2ef; }
 
 h1, h2, h3 { color: var(--ink) !important; letter-spacing: -0.03em; }
 h1 { font-size: clamp(2.1rem, 4vw, 3.55rem) !important; line-height: 1.08 !important; margin-bottom: 1rem !important; }
@@ -126,10 +126,10 @@ p, li, label { color: var(--ink); }
 .next-step-benefits { display: flex; flex-wrap: wrap; gap: .55rem; margin-top: 1rem; }
 .next-step-benefits span { display: inline-flex; align-items: center; padding: .42rem .65rem; border: 1px solid #d7e4f4; border-radius: 999px; background: #f7faff; color: #294866; font-size: .84rem; font-weight: 600; }
 .premium-next-step-note { margin: .85rem 0 0 !important; color: #4d6280 !important; font-size: .84rem; }
-.sidebar-account-card { margin: 0.4rem 0 0.55rem; padding: 0.9rem 0.95rem; border: 1px solid rgba(185,214,255,.32); border-radius: 12px; background: rgba(255,255,255,.08); }
-.sidebar-account-card p { margin: 0 0 .25rem !important; color: #b9d6ff !important; font-size: .68rem; font-weight: 800; letter-spacing: .11em; }
+.sidebar-account-card { margin: 0.4rem 0 0.55rem; padding: 0.9rem 0.95rem; border: 1px solid #bedbd6; border-radius: 12px; background: #155e63; }
+.sidebar-account-card p { margin: 0 0 .25rem !important; color: #e2fffa !important; font-size: .68rem; font-weight: 800; letter-spacing: .11em; }
 .sidebar-account-card strong { display: block; color: #ffffff !important; font-size: 1rem; }
-.sidebar-account-card span { display: block; margin-top: .22rem; color: #d7e4f4 !important; font-size: .78rem; line-height: 1.35; }
+.sidebar-account-card span { display: block; margin-top: .22rem; color: #fff !important; font-size: .78rem; line-height: 1.35; }
 
 .market-card { min-height: 310px; margin-bottom: 1rem; padding: 1.35rem; border: 1px solid var(--line); border-radius: 17px; background: var(--surface); box-shadow: var(--shadow); }
 .market-card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.5rem; }
@@ -153,10 +153,6 @@ div.stFormSubmitButton > button[kind="primaryFormSubmit"] { background: var(--bl
 div.stFormSubmitButton > button[kind="primaryFormSubmit"] * { color: #ffffff !important; }
 div.stFormSubmitButton > button[kind="primaryFormSubmit"]:hover { background: var(--blue-dark); border-color: var(--blue-dark); }
 /* The sidebar's general light-text rule must not hide secondary button labels. */
-[data-testid="stSidebar"] div.stButton > button,
-[data-testid="stSidebar"] div.stButton > button * { color: #123765 !important; background: #ffffff !important; }
-[data-testid="stSidebar"] div.stButton > button[kind="primary"] { color: #ffffff !important; }
-[data-testid="stSidebar"] div.stButton > button[kind="primary"] * { color: #ffffff !important; }
 [data-testid="stSidebar"] details { background: #ffffff; border-radius: 9px; }
 [data-testid="stSidebar"] details summary,
 [data-testid="stSidebar"] details summary * { color: #123765 !important; }
