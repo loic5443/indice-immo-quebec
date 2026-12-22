@@ -55,7 +55,7 @@ def health():
 @app.get('/_deployment/pro-offer')
 def professional_offer_status():
     return {'available': bool(getattr(app.state, 'professional_offer_ready', False)),
-            'annual_available': bool(getattr(app.state,'annual_ready',False)), 'annual_cents':99900, 'amount_cents': 19900, 'currency': 'cad', 'interval': 'month', 'new_dossiers': 5}
+            'annual_available': bool(getattr(app.state,'annual_ready',False)), 'annual_cents':199900, 'amount_cents': 19900, 'currency': 'cad', 'interval': 'month', 'new_dossiers': 5}
 
 
 @app.get('/_deployment/document-import')

@@ -105,14 +105,14 @@ PRO_LOOKUP_KEY = 'cenlio_professional_199_cad_month_v1'
 
 def _is_professional_price(price, approved=False, annual=False):
     return (isinstance(price, dict) and (approved or (not annual and price.get('lookup_key') == PRO_LOOKUP_KEY))
-            and price.get('unit_amount') == (99900 if annual else 19900) and price.get('currency') == 'cad'
+            and price.get('unit_amount') == (199900 if annual else 19900) and price.get('currency') == 'cad'
             and (price.get('recurring') or {}).get('interval') == ('year' if annual else 'month')
             and (price.get('recurring') or {}).get('interval_count', 1) == 1)
 
 
 def _professional_price_data(annual=False):
     if annual:
-        return {'currency':'cad','unit_amount':99900,'recurring':{'interval':'year'},'tax_behavior':'exclusive','product_data':{'name':'Cenlio Professionnel — annuel avec Dossiers IA'}}
+        return {'currency':'cad','unit_amount':199900,'recurring':{'interval':'year'},'tax_behavior':'exclusive','product_data':{'name':'Cenlio Professionnel — annuel avec Dossiers IA'}}
     return {'currency': 'cad', 'unit_amount': 19900, 'recurring': {'interval': 'month'},
             'tax_behavior': 'exclusive', 'product_data': {'name': 'Cenlio Professionnel — Dossiers IA et 5 dossiers immobiliers par mois'}}
 
@@ -204,7 +204,7 @@ def create_checkout(user_id, database_path, environment=None, client=None, offer
         pro_price = professional_price(config, client or _provider(config), database_path, annual)
     client = client or _provider(config)
     price = pro_price if offer == 'professional' else _price(config, client)
-    if offer == "professional" and price['unit_amount'] != (99900 if annual else 19900):
+    if offer == "professional" and price['unit_amount'] != (199900 if annual else 19900):
         raise BillingError("Le tarif professionnel n’a pas pu être confirmé.")
     # Serialize attempts for one account, including provider idempotency keys.
     with closing(SQLiteRepository(database_path)._connect()) as connection:

@@ -181,7 +181,7 @@ def show_workspace(path,user,enabled,allowed,examples):
         left,right=st.columns(2)
         left.button('Créer mon compte gratuit',type='primary',on_click=_account,args=(True,),key='dossier_ai_signup',width='stretch')
         right.button('J’ai déjà un compte',on_click=_account,key='dossier_ai_login',width='stretch')
-        st.caption('Un premier dossier IA gratuit par compte, sans carte. Ensuite, 199 $ CA/mois ou 999 $ CA/an, plus taxes.')
+        st.caption('Un premier dossier IA gratuit par compte, sans carte. Ensuite, 199 $ CA/mois ou 1 999 $ CA/an, plus taxes.')
         examples();return
     from services.dossier_ai_service import access_state
     from components.transition import _billing
@@ -239,7 +239,7 @@ def show_workspace(path,user,enabled,allowed,examples):
         if allowed and enabled:
             state=access_state(owner,path)
             title={'used':'Préparer un autre dossier','paid':'Gérer mon abonnement','trial':'Voir les abonnements'}[state]
-            with st.expander(title+' · 199 $ CA/mois ou 999 $ CA/an',expanded=state=='used'):
+            with st.expander(title+' · 199 $ CA/mois ou 1 999 $ CA/an',expanded=state=='used'):
                 _billing(user)
         examples()
     with library:_library(user,path)

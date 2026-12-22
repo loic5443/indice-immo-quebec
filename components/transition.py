@@ -77,8 +77,8 @@ def _billing(user):
         if portal and portal[0] == user['id']:
             st.link_button('Ouvrir la facturation sécurisée', portal[1])
     if not account or account['status'] in {'none','canceled','incomplete_expired'}:
-        plan=st.radio('Facturation', ['199 $ CA par mois','999 $ CA par an'],key='pro_frequency')
-        annual=plan.startswith('999')
+        plan=st.radio('Facturation', ['199 $ CA par mois','1 999 $ CA par an'],key='pro_frequency')
+        annual=plan.endswith('par an')
         st.caption('Un utilisateur. 5 nouveaux dossiers immobiliers par mois et accès aux dossiers IA. IA limitée à 3 tentatives par compte et 30 pour tout le site par jour UTC, dont 10 réservées aux abonnés, échecs compris. Disponibilité non garantie. Aucune facturation de dépassement.')
         accepted = st.checkbox(f'J’accepte le paiement de {plan}, taxes en sus, avec renouvellement automatique. Annulation du renouvellement dans la facturation.', key='pro_conditions_'+str(annual))
         st.markdown('[Conditions](/conditions) · [Confidentialité](/confidentialite)')
@@ -121,7 +121,7 @@ def show_transition():
         demo_raw=st.session_state.get('document_demo_result',(None,example()))[1]
         _results(demo_raw, 'Exemple fictif — une famille change de maison', demo=True)
     with offer_tab:
-        st.subheader('Cenlio Professionnel · 199 $ CA/mois ou 999 $ CA/an')
+        st.subheader('Cenlio Professionnel · 199 $ CA/mois ou 1 999 $ CA/an')
         st.write('Un utilisateur. Cinq nouveaux dossiers immobiliers par mois et accès aux Dossiers IA. Les dossiers non utilisés ne sont pas reportés. Mises à jour et scénarios inclus sur vos dossiers existants tant que l’abonnement est actif.')
         st.write('Chaque dossier comprend le produit net de vente, le calendrier d’argent, les retards de vente de 30, 60 et 90 jours, le scénario de prix inférieur, le budget après achat, les sources et le rapport PDF.')
         st.write('Après une annulation : consultation, téléchargement et suppression de vos dossiers conservés. Aucun frais de dépassement automatique. Pour plusieurs utilisateurs ou davantage de dossiers : sur devis.')

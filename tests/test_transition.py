@@ -142,7 +142,7 @@ class TransitionAccessTests(unittest.TestCase):
         with self.assertRaises(PermissionError):service.allowance(1,self.db)
 
     def test_verified_annual_subscription_maps_only_exact_pro_offer(self):
-        price={'id':'price_pro','lookup_key':PRO_LOOKUP_KEY,'unit_amount':99900,'currency':'cad','recurring':{'interval':'year','interval_count':1}}
+        price={'id':'price_pro','lookup_key':PRO_LOOKUP_KEY,'unit_amount':199900,'currency':'cad','recurring':{'interval':'year','interval_count':1}}
         subscription={'id':'sub_pro','customer':'cus_pro','livemode':False,'status':'active','metadata':{'immoradar_user_id':'1','cenlio_offer':'professional','cenlio_interval':'year'},'latest_invoice':{'status':'paid','livemode':False,'customer':'cus_pro'},'items':{'data':[{'price':price,'quantity':1,'current_period_start':self.now-20,'current_period_end':self.now+2000}]}}
         with closing(SQLiteRepository(self.db)._connect()) as db,db:
             db.execute("INSERT OR IGNORE INTO annual_professional_prices VALUES('price_pro','test',?)",(self.now,))
@@ -180,7 +180,7 @@ class TransitionAccessTests(unittest.TestCase):
         with self.assertRaises(BillingError):create_checkout(2,self.db,ENV,client,offer='professional')
 
     def test_annual_checkout_uses_exact_price_and_no_affiliate(self):
-        price={'id':'price_pro','lookup_key':PRO_LOOKUP_KEY,'unit_amount':99900,'currency':'cad','recurring':{'interval':'year','interval_count':1},'active':True,'livemode':False,'type':'recurring'}
+        price={'id':'price_pro','lookup_key':PRO_LOOKUP_KEY,'unit_amount':199900,'currency':'cad','recurring':{'interval':'year','interval_count':1},'active':True,'livemode':False,'type':'recurring'}
         with closing(SQLiteRepository(self.db)._connect()) as db,db:
             db.execute("INSERT INTO annual_professional_prices VALUES('price_pro','test',?)",(self.now,))
         sessions=SimpleNamespace(create=Mock(return_value={'id':'cs_pro','url':'https://checkout.stripe.com/pro','line_items':{'data':[{'quantity':1,'price':price}]}}))
@@ -188,7 +188,7 @@ class TransitionAccessTests(unittest.TestCase):
         url=create_checkout(2,self.db,ENV,client,offer='professional_annual')
         payload=sessions.create.call_args.args[0]
         self.assertIn('checkout.stripe.com',url)
-        self.assertEqual(payload['line_items'][0]['price_data']['unit_amount'],99900)
+        self.assertEqual(payload['line_items'][0]['price_data']['unit_amount'],199900)
         self.assertEqual(payload['line_items'][0]['price_data']['recurring'],{'interval':'year'})
         self.assertEqual(payload['metadata'],{'cenlio_offer':'professional','cenlio_interval':'year'})
         self.assertNotIn('payment_method_types',payload)

@@ -24,7 +24,7 @@ def show_home():
     left,right=st.columns([2,1])
     left.button('Préparer mon dossier',type='primary',on_click=go_to,args=('Dossiers IA',),key='home_document_ai',width='stretch')
     right.button('Voir un dossier exemple',on_click=_example,key='home_pro_demo',width='stretch')
-    st.caption('Exemples sans inscription. Premier dossier IA gratuit par compte, puis 199 $ CA/mois ou 999 $ CA/an, taxes en sus. Limite de 3 tentatives par compte et 30 pour tout le site par jour UTC, dont 10 réservées aux abonnés.')
+    st.caption('Exemples sans inscription. Premier dossier IA gratuit par compte, puis 199 $ CA/mois ou 1 999 $ CA/an, taxes en sus. Limite de 3 tentatives par compte et 30 pour tout le site par jour UTC, dont 10 réservées aux abonnés.')
     st.markdown('<div class="cenlio-steps"><span><b>1</b> Déposez vos fichiers</span><span><b>2</b> Vérifiez les propositions</span><span><b>3</b> Gardez votre dossier</span></div>',unsafe_allow_html=True)
     st.subheader('Quel dossier voulez-vous préparer?')
     for col,title,text,tag in zip(st.columns(3),
@@ -42,7 +42,7 @@ def show_home():
     with st.expander('Vous travaillez en immobilier?'):
         st.write('Le dossier vendre pour acheter reste disponible : calendrier d’argent, chevauchement des transactions et rapport client.')
         st.button('Ouvrir le dossier immobilier',on_click=go_to,args=('Dossiers professionnels',),key='home_work',width='stretch')
-        st.caption('Inclus avec Cenlio Professionnel à 199 $ CA/mois ou 999 $ CA/an, cinq nouveaux dossiers par période pour un utilisateur, taxes en sus. Conditions détaillées avant paiement.')
+        st.caption('Inclus avec Cenlio Professionnel à 199 $ CA/mois ou 1 999 $ CA/an, cinq nouveaux dossiers par période pour un utilisateur, taxes en sus. Conditions détaillées avant paiement.')
         for label,page in [('Mon budget d’achat','Mon budget'),('Comparer des hypothèques','Comparer mes offres'),('Analyser une propriété','Analyser')]:
             st.button(label,on_click=go_to,args=(page,),key='home_'+page)
     st.markdown('[Parler à Cenlio](mailto:contactcenlio@gmail.com) · [Confidentialité](/confidentialite) · [Conditions](/conditions)')
