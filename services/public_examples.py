@@ -79,7 +79,7 @@ def professional_guide():
 @router.get('/videos/{filename}')
 def video_asset(filename:str):
     allowed={f'cenlio-{slug}.{ext}' for slug in GUIDES for ext in ('mp4','png')}
-    allowed.add('cenlio-chrono.mp4')
+    allowed.update({'cenlio-chrono.mp4','cenlio-dossiers-2027.mp4'})
     if filename not in allowed or not (ASSETS/filename).is_file():
         raise HTTPException(status_code=404)
     return FileResponse(ASSETS/filename,media_type='video/mp4' if filename.endswith('.mp4') else 'image/png',headers={'Cache-Control':'public, max-age=86400'})
