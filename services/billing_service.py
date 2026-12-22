@@ -143,9 +143,14 @@ def professional_price(config, client, database_path=None, annual=False):
         row = db.execute(f'SELECT price_id FROM {table} WHERE mode=? ORDER BY created_at DESC LIMIT 1', (config.mode,)).fetchone()
     if row:
         price = _call(client.v1.prices.retrieve, row['price_id'])
-        if not _is_professional_price(price, approved=True, annual=annual) or not _mode_matches(price, config):
+        if _is_professional_price(price, approved=True, annual=annual) and _mode_matches(price, config):
+            return price
+        legacy_annual = (annual and _mode_matches(price, config)
+                         and price.get('unit_amount') == 99900
+                         and price.get('currency') == 'cad'
+                         and (price.get('recurring') or {}).get('interval') == 'year')
+        if not legacy_annual:
             raise BillingError('Le tarif professionnel n’a pas pu être confirmé.')
-        return price
     customer = session = None
     stage = 'customer'
     try:
