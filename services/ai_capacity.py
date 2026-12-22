@@ -52,6 +52,11 @@ def dashboard(actor,path,now=None):
 def log_totals(path):
     try:
         stats=_summary(path,int(time.time()))
+        from services.usage_measurement import summary
+        try:
+            stats['visits7']=summary(path,7)['visit']
+        except Exception:
+            stats['visits7']=None
         print('CENLIO_AI_DAILY '+json.dumps(stats),flush=True)
     except Exception:
         print('CENLIO_AI_METER_UNAVAILABLE',flush=True)

@@ -142,7 +142,16 @@ def _library(user,path):
     if not rows:
         st.write('Vos dossiers enregistrés apparaîtront ici. Les fichiers d’origine ne sont pas conservés.')
         return
-    chosen=st.selectbox('Ouvrir un dossier',rows,format_func=lambda r:r['label']+' · '+LABELS.get(r['profile'],r['profile']),key='dossier_library_choice', filter_mode=None)
+    import unicodedata
+    def fold(value):
+        return ''.join(c for c in unicodedata.normalize('NFD',value.casefold()) if not unicodedata.combining(c))
+    query=fold(st.text_input('Rechercher par nom ou type de dossier',placeholder='Ex. cuisine, factures, fournisseur',key='dossier_ai_search').strip())
+    rows=[r for r in rows if all(word in fold(r['label']+' '+LABELS.get(r['profile'],r['profile'])) for word in query.split())]
+    if not rows:
+        st.info('Aucun résultat. Essayez un autre nom ou effacez la recherche.')
+        return
+    st.caption(f'{len(rows)} résultat(s) parmi les 50 derniers dossiers.')
+    chosen=st.selectbox('Ouvrir un dossier',rows,format_func=lambda r:r['label']+' · '+LABELS.get(r['profile'],r['profile']),key='dossier_library_choice_'+str(user['id'])+'_'+str(rows[0]['id']), filter_mode=None)
     row=workspace.load(user['id'],path,chosen['id'])
     st.caption(f"Version {row['version']} · {LABELS[row['profile']]}")
     st.download_button('Télécharger ce dossier',report_pdf(row['result']),'Cenlio-dossier.pdf','application/pdf',key='dossier_library_pdf')

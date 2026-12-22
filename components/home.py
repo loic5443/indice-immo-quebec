@@ -13,7 +13,7 @@ def show_home():
       <p class="cenlio-kicker">POUR LES PARTICULIERS ET LES ENTREPRISES DU QUÉBEC</p>
       <h1 class="hero-title">Moins de paperasse.<br>Vos dossiers en ordre.</h1>
       <p class="cenlio-lead">Vous rénovez votre maison, gérez une PME ou faites de la tenue de livres? Déposez vos soumissions, factures ou reçus.
-      Cenlio les rassemble dans un dossier clair, avec leurs sources. Vous vérifiez, puis vous téléchargez.</p>
+      En 2027, gagnez du temps sur la saisie. L’IA regroupe les montants et leurs sources. Vérifiez, enregistrez et retrouvez vos dossiers par nom.</p>
       <div class="cenlio-pills"><span>Lecture assistée par IA</span><span>PDF prêt à vérifier</span><span>Espace privé</span></div>
       </div><div class="cenlio-preview" aria-label="Aperçu illustratif de dossier">
       <p class="cenlio-kicker">VOTRE DOSSIER, AU CLAIR</p><h2>Projet de rénovation</h2>
