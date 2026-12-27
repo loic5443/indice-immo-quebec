@@ -57,3 +57,31 @@ Le lanceur reprend `RENDER_EXTERNAL_URL` pour `IMMORADAR_PUBLIC_URL` si aucune U
 - https://render.com/docs/environment-variables
 - https://render.com/docs/web-services
 - https://render.com/pricing
+
+## Suivi interne de Cenlio, sans nouveau service
+
+Le rapport existant `Cenlio usage report:` est émis au démarrage puis toutes les heures
+dans les journaux **privés** du service Render. Il utilise une transaction SQLite en lecture
+seule; aucune donnée brute (adresse courriel, adresse IP, identifiant de session, données
+ou texte de dossier) ne se trouve dans le rapport, et aucun endpoint public n'est ajouté.
+Les statistiques existantes restent facultatives, désactivées par défaut, et limitées aux
+sessions de l'application dont le visiteur a accepté la mesure. Elles ne représentent
+donc ni toutes les visites du site, ni des personnes uniques, ni les requêtes HTTP.
+Les pages publiques statiques, robots et préchargements ne sont pas assimilés à des visites
+de l'application. Aucune nouvelle balise de suivi ou ressource payante.
+
+Pour le bilan, lire le dernier événement avec le filtre texte `Cenlio usage report:`
+dans les journaux du service, vérifier sa date `as_of_utc`, puis sélectionner la veille
+UTC complète dans `daily_sessions` (`event=visit`). Ne pas additionner les instantanés de
+la journée. Si le rapport a plus de deux heures, indiquer que les chiffres ne sont plus
+à jour. Une journée sans ligne signifie zéro session volontaire *observée*, jamais
+zéro visiteur. Le rapport utilise des jours UTC, et le jour courant est partiel.
+Un même identifiant de session peut être présent deux jours différents; pour une période
+de 7, 30 ou 90 jours, les totaux distincts figurent dans `sessions`.
+
+Le rapport contient aussi des compteurs agrégés pour les comptes non administrateurs
+récemment créés et les dossiers IA réellement enregistrés, ainsi que les brouillons
+préparés. Ce sont des enregistrements encore présents dans la base; des comptes/dossiers
+de test peuvent y figurer. Un brouillon préparé n'est pas nécessairement enregistré
+ni facturé. La facturation réelle reste à confirmer dans Stripe, pas dans ces compteurs.
+Aucune modification au tarif ni au parcours de paiement.
