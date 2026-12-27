@@ -1,4 +1,5 @@
 """Single-instance deployment: three supervised processes on one SQLite disk."""
+import json
 import os
 from pathlib import Path
 import signal
@@ -110,6 +111,19 @@ def main():
     env["HOME"] = os.environ.get("HOME", "/home/app")
     os.environ.update(env)
     from data.database import initialize_database
+    if env.get("RENDER") == "true":
+        from services.backup_service import backup_failure_code
+        from services.deployment_backup import prepare_migration_backup
+        try:
+            outcome = prepare_migration_backup(env["IMMORADAR_DATABASE_PATH"])
+            print("Cenlio pre-migration backup: " + json.dumps(outcome), flush=True)
+        except Exception as error:
+            # Refuse to touch an existing schema if its backup cannot be verified.
+            # No exception strings, filesystem paths or customer data in logs.
+            print("Cenlio pre-migration backup: " + json.dumps(
+                {"status": "failed", "reason": backup_failure_code(error)}),
+                file=sys.stderr, flush=True)
+            return 1
     initialize_database(Path(env["IMMORADAR_DATABASE_PATH"]))
     stop = threading.Event()
     from scripts.usage_report import run_usage_reports

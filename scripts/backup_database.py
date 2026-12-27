@@ -1,9 +1,10 @@
 """Run: python -m scripts.backup_database --destination /private/new-backup.sqlite"""
 import argparse
 import json
+import sqlite3
 
 from data.database import DATABASE_PATH
-from services.backup_service import BackupError, backup_database, verify_backup
+from services.backup_service import BackupError, backup_database, backup_failure_code, verify_backup
 
 
 def main():
@@ -16,8 +17,8 @@ def main():
         parser.error("--destination est requis pour créer une sauvegarde")
     try:
         metadata = verify_backup(args.source) if args.verify_only else backup_database(args.source, args.destination)
-    except (BackupError, OSError):
-        print(json.dumps({"status": "failed", "reason": "backup_unavailable_or_invalid"}))
+    except (BackupError, OSError, sqlite3.Error) as error:
+        print(json.dumps({"status": "failed", "reason": backup_failure_code(error)}))
         return 1
     print(json.dumps({"status": "verified", **metadata}))
     return 0

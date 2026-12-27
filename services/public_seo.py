@@ -7,6 +7,7 @@ import re
 
 ORIGIN = "https://cenlio.onrender.com"
 GUIDE_PATH = "/valeur-propriete-quebec"
+CONTRACTOR_PATH = "/dossiers-ia-entrepreneurs-quebec"
 TITLE = "Cenlio | Vos documents, un dossier clair"
 DESCRIPTION = "Rassemblez vos soumissions, factures et reçus dans un dossier clair. Lecture assistée par IA, sources visibles, PDF et export CSV. Pilote professionnel au Québec."
 
@@ -63,7 +64,7 @@ def robots_text():
 
 
 def sitemap_xml():
-    paths = ("/", GUIDE_PATH, "/exemples", "/exemples/valeur", "/professionnels", "/budget-achat-maison-quebec", "/comparer-offres-hypothecaires-quebec", "/createurs", "/conditions", "/confidentialite")
+    paths = ("/", GUIDE_PATH, CONTRACTOR_PATH, "/exemples", "/exemples/valeur", "/professionnels", "/budget-achat-maison-quebec", "/comparer-offres-hypothecaires-quebec", "/createurs", "/conditions", "/confidentialite")
     return '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + ''.join('<url><loc>' + ORIGIN + path + '</loc></url>' for path in paths) + '</urlset>'
 
 
@@ -101,7 +102,8 @@ def prepare_streamlit():
     html = re.sub(r'<html\b[^>]*>', '<html lang="fr-CA">', html, count=1)
     fallback = '''<noscript><main style="max-width:900px;margin:3rem auto;padding:1rem;font-family:system-ui;color:#172033;background:white">
 <h1>Cenlio — Moins de paperasse. Un dossier plus clair.</h1>
-<p>Préparez le calendrier de l’argent, comparez les retards de vente et remettez un rapport PDF à votre client. Cenlio Professionnel : 199 $ CA/mois ou 1 999 $ CA/an, pour un utilisateur et cinq nouveaux dossiers par période mensuelle. Taxes applicables en sus. <a href="/professionnels">Voir l’offre professionnelle et l’exemple sans compte</a>.</p>
+<p>Entrepreneurs du Québec : découvrez les Dossiers IA pour préparer vos soumissions, factures et autres dossiers de travail à vérifier. <a href="/dossiers-ia-entrepreneurs-quebec">Voir les Dossiers IA pour les entrepreneurs</a>.</p>
+<p>Préparez le calendrier de l’argent, comparez les retards de vente et remettez un rapport PDF à votre client. Cenlio Professionnel : 199 $ CA/mois ou 1 999 $ CA/an, pour un utilisateur et cinq nouveaux dossiers immobiliers par mois. Taxes applicables en sus. <a href="/professionnels">Voir l’offre professionnelle et l’exemple sans compte</a>.</p>
 <p>Préparez votre projet immobilier au Québec : estimez votre budget d’achat, comprenez les repères de valeur d’une propriété et comparez deux offres hypothécaires.</p>
 <p>Ces guides et vidéos fonctionnent sans compte et sans JavaScript :</p><ul>
 <li><a href="/budget-achat-maison-quebec">Jusqu’à quel prix pouvez-vous acheter?</a></li>

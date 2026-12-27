@@ -85,3 +85,26 @@ préparés. Ce sont des enregistrements encore présents dans la base; des compt
 de test peuvent y figurer. Un brouillon préparé n'est pas nécessairement enregistré
 ni facturé. La facturation réelle reste à confirmer dans Stripe, pas dans ces compteurs.
 Aucune modification au tarif ni au parcours de paiement.
+
+### Archivage des copies SQLite planifiées
+
+Quand la sauvegarde planifiée est activée, le travailleur archive sans perte les
+copies reconnues les plus anciennes, avant puis après une nouvelle sauvegarde.
+Les sept copies planifiées brutes les plus récentes restent intactes. Une copie
+plus ancienne doit passer les contrôles SQLite stricts, puis son SHA-256 doit
+correspondre aux octets décompressés du gzip avant et après publication exclusive
+et durable. L'original n'est retiré qu'après ces vérifications et un dernier
+contrôle d'identité et de SHA-256. Une copie inconnue, un lien symbolique, une
+copie avec fichiers SQLite annexes, une archive préexistante, un changement de
+source, un manque d'espace ou un échec de validation ne sont jamais écrasés.
+
+Les archives gzip ne sont jamais expirées ni supprimées automatiquement. Les
+copies de prévol et les fichiers temporaires ne font pas partie de cet archivage.
+Une réserve conservatrice empêche la compression de saturer le disque à son tour.
+Les journaux donnent uniquement des compteurs de tentatives et un diagnostic
+`backup_storage` (`ok`, `low_space`, `space_unknown`); un espace résiduel
+inférieur à la plus grande des deux valeurs (deux tailles de la base, ou une
+taille de base plus 64 Mio) déclenche `low_space` et interdit une nouvelle copie
+qui risquerait de saturer le disque.
+Même compressées, les archives grandissent avec le temps. Prévoir une revue
+de capacité sans effacer ni agrandir le disque automatiquement.

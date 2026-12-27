@@ -6,7 +6,7 @@ from contextlib import closing
 
 from repositories.sqlite_repository import SQLiteRepository
 
-PILOT_LIMIT = 5
+PILOT_LIMIT = 10
 PILOT_AMOUNT = 99900
 PILOT_LABEL = "999 $ CA par an"
 PILOT_METADATA = "approved_999_v1"
@@ -36,7 +36,7 @@ def issue_invitation(actor_id, email, database_path):
         if existing and existing["user_id"] is not None:
             raise ValueError("Cette invitation est déjà associée à un compte.")
         if not existing and db.execute("SELECT COUNT(*) FROM professional_pilot_grants").fetchone()[0] >= PILOT_LIMIT:
-            raise ValueError("Les cinq invitations pilotes sont déjà attribuées.")
+            raise ValueError("Les dix invitations pilotes sont déjà attribuées.")
         db.execute(
             "INSERT INTO professional_pilot_grants(email,code_hash,granted_by,granted_at) VALUES(?,?,?,?) "
             "ON CONFLICT(email) DO UPDATE SET code_hash=excluded.code_hash, granted_by=excluded.granted_by, granted_at=excluded.granted_at",

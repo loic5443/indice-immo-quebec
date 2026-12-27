@@ -84,15 +84,22 @@ class PrivatePilotOfferTests(unittest.TestCase):
             self.assertIsNone(row["code_hash"])
             self.assertEqual(row["user_id"],2)
 
-    def test_max_five_grants_and_pending_revoke(self):
-        for index in range(5):
+    def test_max_ten_grants_counts_redeemed_and_pending_and_revoke(self):
+        self._redeem()
+        for index in range(9):
             issue_invitation(1,f"lead{index}@example.test",self.path)
-        self.assertEqual(admin_summary(1,self.path),{"pending":5,"redeemed":0})
-        with self.assertRaises(ValueError):
-            issue_invitation(1,"lead5@example.test",self.path)
+        self.assertEqual(admin_summary(1,self.path),{"pending":9,"redeemed":1})
+        with self.assertRaisesRegex(ValueError,"dix"):
+            issue_invitation(1,"lead9@example.test",self.path)
+        # Reissuing an existing pending invitation cannot exceed the cap.
+        issue_invitation(1,"lead3@example.test",self.path)
+        self.assertEqual(admin_summary(1,self.path),{"pending":9,"redeemed":1})
         self.assertTrue(revoke_pending(1,"lead3@example.test",self.path))
-        self.assertEqual(admin_summary(1,self.path)["pending"],4)
-        issue_invitation(1,"lead5@example.test",self.path)
+        self.assertEqual(admin_summary(1,self.path),{"pending":8,"redeemed":1})
+        issue_invitation(1,"lead9@example.test",self.path)
+        self.assertEqual(admin_summary(1,self.path),{"pending":9,"redeemed":1})
+        with self.assertRaises(ValueError):
+            issue_invitation(1,"lead10@example.test",self.path)
 
     def test_unredeemed_and_wrong_account_rejected_before_stripe(self):
         self._issue()

@@ -81,10 +81,10 @@ def _show_pilot_admin(actor):
  with st.expander("Offre pilote annuelle privée · 999 $ CA + taxes"):
   summary=admin_summary(actor,DATABASE_PATH)
   st.caption(f"{summary['pending']} invitations non utilisées · {summary['redeemed']} comptes associés · maximum {PILOT_LIMIT}. Le tarif annuel public reste à 1 999 $ CA.")
-  st.write("Émettre une invitation seulement après la réponse d'un des cinq prospects du 22 décembre 2026. Vérifier l'adresse d'origine et remettre le code directement à ce destinataire. Le code ne s'applique qu'à un compte associé à cette adresse. Aucun paiement ni message n'est envoyé par cette action.")
+  st.write("Émettre une invitation seulement après la réponse d'un des dix prospects des 16 et 22 décembre 2026. Vérifier l'adresse d'origine et remettre le code directement à ce destinataire. Le code ne s'applique qu'à un compte associé à cette adresse. Aucun paiement ni message n'est envoyé par cette action.")
   with st.form("professional_pilot_issue",clear_on_submit=True):
    email=st.text_input("Adresse exacte du prospect")
-   confirmed=st.checkbox("Je confirme que cette adresse appartient à un des cinq prospects admissibles.")
+   confirmed=st.checkbox("Je confirme que cette adresse appartient à un des dix prospects admissibles.")
    issue=st.form_submit_button("Créer ou renouveler le code privé")
   if issue:
    if not confirmed: st.error("Confirmation requise.")

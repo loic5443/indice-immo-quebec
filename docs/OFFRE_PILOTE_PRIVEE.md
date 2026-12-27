@@ -1,15 +1,15 @@
 # Offre annuelle pilote privée
 
 Le tarif public reste **199 CAD/mois ou 1 999 CAD/an avant taxes**. L’exception de
-999 CAD/an avant taxes est réservée à cinq destinataires de l’offre du
-22 décembre 2026. Elle n’est ni un prix public, ni un code promotionnel général.
+999 CAD/an avant taxes est réservée aux dix destinataires des offres des
+16 et 22 décembre 2026 (cinq destinataires par date). Elle n’est ni un prix public, ni un code promotionnel général.
 
 ## Quand un prospect répond
 
 1. Vérifier l'adresse exacte de la réponse par rapport au courriel de l'offre.
 2. Dans Cenlio, se connecter en tant qu'administrateur; ouvrir
    **Administration → Offre pilote annuelle privée · 999 $ CA + taxes**.
-3. Saisir l'adresse exacte et confirmer qu'elle correspond à l'un des cinq
+3. Saisir l'adresse exacte et confirmer qu'elle correspond à l'un des dix
    destinataires admissibles. Créer le code et le copier. Ne pas publier le code,
    ne pas le déposer dans le dépôt de code et ne l'envoyer qu'au prospect vérifié.
    Le code est stocké sous forme de hachage et n'est plus récupérable; une
