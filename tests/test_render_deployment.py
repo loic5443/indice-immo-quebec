@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 from data.database import initialize_database
 from scripts.render_server import runtime_environment, service_commands, supervise
 from services import billing_api, deployment_api
+from services.public_seo import CONTRACTOR_PATH
 
 
 class RenderEnvironmentTests(unittest.TestCase):
@@ -41,6 +42,19 @@ class RenderEnvironmentTests(unittest.TestCase):
         for port in ("not-a-port", "80", "8501", "8000", "65536"):
             with self.subTest(port=port), self.assertRaises(ValueError):
                 runtime_environment({"PORT": port})
+
+    def test_contractor_landing_is_forwarded_to_public_html_service(self):
+        proxy = service_commands({})[2][1]
+        config = Path(proxy[proxy.index("--config") + 1]).read_text(encoding="utf-8")
+        matches = [line.split()[2:] for line in config.splitlines()
+                   if line.strip().startswith("@legal path ")]
+        self.assertEqual(len(matches), 1)
+        self.assertIn(CONTRACTOR_PATH, matches[0])
+        self.assertRegex(config, r"handle @legal\s*\{\s*reverse_proxy 127\.0\.0\.1:8000\s*\}")
+        with TestClient(deployment_api.app) as client:
+            response = client.get(CONTRACTOR_PATH)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("Dossiers IA pour entrepreneurs du Québec", response.text)
 
     def test_operations_are_opt_in_and_internal_servers_bind_loopback(self):
         commands = service_commands({})
