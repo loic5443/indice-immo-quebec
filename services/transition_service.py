@@ -13,7 +13,9 @@ def _access(db, actor, now):
     account = db.execute('SELECT * FROM billing_accounts WHERE user_id=?', (actor,)).fetchone()
     if not account or account['purchased_offer'] != 'professional' or account['mode'] != os.environ.get('IMMORADAR_BILLING_MODE', 'test') or account['status'] != 'active' or account['access_until'] <= now or not 0 < account['period_start'] <= now:
         raise PermissionError('Un abonnement professionnel actif est nécessaire. Actualisez votre abonnement si le paiement vient d’être effectué.')
-    if db.execute('SELECT 1 FROM annual_professional_prices WHERE price_id=? AND mode=?',(account['purchased_price_id'],account['mode'])).fetchone():
+    if db.execute('SELECT 1 FROM annual_professional_prices WHERE price_id=? AND mode=? UNION ALL '
+                  'SELECT 1 FROM professional_pilot_prices WHERE price_id=? AND mode=? AND user_id=?',
+                  (account['purchased_price_id'],account['mode'],account['purchased_price_id'],account['mode'],actor)).fetchone():
         from datetime import datetime,timezone
         from calendar import monthrange
         anchor=datetime.fromtimestamp(account['period_start'],timezone.utc)

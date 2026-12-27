@@ -240,7 +240,7 @@ def show_workspace(path,user,enabled,allowed,examples):
             state=access_state(owner,path)
             title={'used':'Préparer un autre dossier','paid':'Gérer mon abonnement','trial':'Voir les abonnements'}[state]
             with st.expander(title+' · 199 $ CA/mois ou 1 999 $ CA/an',expanded=state=='used'):
-                _billing(user)
+                _billing(user,path)
         examples()
     with library:_library(user,path)
     st.caption('Cenlio prépare un dossier de travail. Vous confirmez les renseignements, puis utilisez les formulaires et validations requis dans votre métier.')

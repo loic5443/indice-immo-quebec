@@ -17,6 +17,7 @@ import stripe
 
 from repositories.sqlite_repository import SQLiteRepository
 from services.billing_risk_service import RISK_EVENTS, affected_subscriptions
+from services.pilot_offer_service import PILOT_AMOUNT, PILOT_METADATA, eligible_in_connection
 
 
 class BillingError(Exception):
@@ -103,26 +104,38 @@ def premium_offer(environment=None, client=None):
 PRO_LOOKUP_KEY = 'cenlio_professional_199_cad_month_v1'
 
 
-def _is_professional_price(price, approved=False, annual=False):
-    return (isinstance(price, dict) and (approved or (not annual and price.get('lookup_key') == PRO_LOOKUP_KEY))
-            and price.get('unit_amount') == (199900 if annual else 19900) and price.get('currency') == 'cad'
+def _is_professional_price(price, approved=False, annual=False, pilot=False):
+    return (isinstance(price, dict) and (not pilot or annual)
+            and (approved or (not annual and price.get('lookup_key') == PRO_LOOKUP_KEY))
+            and price.get('unit_amount') == (PILOT_AMOUNT if pilot else (199900 if annual else 19900)) and price.get('currency') == 'cad'
+            and (not pilot or price.get('tax_behavior') == 'exclusive')
             and (price.get('recurring') or {}).get('interval') == ('year' if annual else 'month')
             and (price.get('recurring') or {}).get('interval_count', 1) == 1)
 
 
-def _professional_price_data(annual=False):
+def _professional_price_data(annual=False, pilot=False):
     if annual:
-        return {'currency':'cad','unit_amount':199900,'recurring':{'interval':'year'},'tax_behavior':'exclusive','product_data':{'name':'Cenlio Professionnel — annuel avec Dossiers IA'}}
+        name = 'Cenlio Professionnel — annuel pilote privé' if pilot else 'Cenlio Professionnel — annuel avec Dossiers IA'
+        return {'currency':'cad','unit_amount':PILOT_AMOUNT if pilot else 199900,'recurring':{'interval':'year'},'tax_behavior':'exclusive','product_data':{'name':name}}
     return {'currency': 'cad', 'unit_amount': 19900, 'recurring': {'interval': 'month'},
             'tax_behavior': 'exclusive', 'product_data': {'name': 'Cenlio Professionnel — Dossiers IA et 5 dossiers immobiliers par mois'}}
 
 
-def _remember_professional_price(connection, session, config, annual=False):
+def _remember_professional_price(connection, session, config, annual=False, pilot=False, user_id=None):
     items = (session.get('line_items') or {}).get('data', [])
     price = items[0].get('price') if len(items) == 1 else None
     if (len(items) != 1 or items[0].get('quantity') != 1
-            or not _is_professional_price(price, approved=True, annual=annual) or not _mode_matches(price, config)):
+            or not _is_professional_price(price, approved=True, annual=annual, pilot=pilot) or not _mode_matches(price, config)):
         raise BillingError('Le tarif professionnel n’a pas pu être confirmé.')
+    if pilot:
+        if not eligible_in_connection(connection, user_id):
+            raise BillingError("Cette invitation privée n’est pas associée à votre compte.")
+        connection.execute("INSERT OR IGNORE INTO professional_pilot_prices(price_id,mode,user_id,created_at) VALUES(?,?,?,?)",
+                           (price["id"],config.mode,user_id,int(time.time())))
+        if not connection.execute("SELECT 1 FROM professional_pilot_prices WHERE price_id=? AND mode=? AND user_id=?",
+                                  (price["id"],config.mode,user_id)).fetchone():
+            raise BillingError("Le tarif pilote ne correspond pas à votre compte.")
+        return price
     table='annual_professional_prices' if annual else 'professional_prices'
     connection.execute(f'INSERT OR IGNORE INTO {table}(price_id,mode,created_at) VALUES(?,?,?)',
                        (price['id'],config.mode,int(time.time())))
@@ -201,15 +214,16 @@ def create_checkout(user_id, database_path, environment=None, client=None, offer
     config = billing_config(environment)
     if config is None:
         raise BillingError("Les abonnements ne sont pas encore ouverts.")
-    annual = offer == 'professional_annual'
+    pilot = offer == 'professional_annual_pilot'
+    annual = offer == 'professional_annual' or pilot
     if annual:offer='professional'
     if offer not in {"premium", "professional"}:
         raise BillingError("Offre inconnue.")
-    if offer == "professional":
-        pro_price = professional_price(config, client or _provider(config), database_path, annual)
     client = client or _provider(config)
-    price = pro_price if offer == 'professional' else _price(config, client)
-    if offer == "professional" and price['unit_amount'] != (199900 if annual else 19900):
+    # The private price is created only inside the authorized Checkout, then
+    # validated and bound to that exact account. No extra preflight purchase.
+    price = None if pilot else (professional_price(config, client, database_path, annual) if offer == "professional" else _price(config, client))
+    if offer == "professional" and not pilot and price['unit_amount'] != (199900 if annual else 19900):
         raise BillingError("Le tarif professionnel n’a pas pu être confirmé.")
     # Serialize attempts for one account, including provider idempotency keys.
     with closing(SQLiteRepository(database_path)._connect()) as connection:
@@ -217,6 +231,8 @@ def create_checkout(user_id, database_path, environment=None, client=None, offer
         user = connection.execute("SELECT id,email FROM users WHERE id=?", (user_id,)).fetchone()
         if user is None:
             raise BillingError("Connectez-vous pour choisir Premium.")
+        if pilot and not eligible_in_connection(connection, user_id):
+            raise BillingError("Cette invitation privée n’est pas associée à votre compte.")
         account = connection.execute("SELECT * FROM billing_accounts WHERE user_id=?", (user_id,)).fetchone()
         if account is None:
             customer = _call(client.v1.customers.create,
@@ -238,11 +254,12 @@ def create_checkout(user_id, database_path, environment=None, client=None, offer
             session = _call(client.v1.checkout.sessions.retrieve, attempt["session_id"])
             if session.get("status") == "open":
                 pending_offer = (session.get('metadata') or {}).get('cenlio_offer', 'premium')
-                if pending_offer != offer or ((session.get('metadata') or {}).get('cenlio_interval')=='year') != annual:
+                pending_pilot = (session.get('metadata') or {}).get('cenlio_pilot') == PILOT_METADATA
+                if pending_offer != offer or ((session.get('metadata') or {}).get('cenlio_interval')=='year') != annual or pending_pilot != pilot:
                     raise BillingError('Un paiement pour une autre offre est déjà ouvert. Contactez Cenlio pour le fermer avant de changer d’offre.')
                 if offer == 'professional':
                     expanded = _call(client.v1.checkout.sessions.retrieve, session['id'], {'expand':['line_items']})
-                    _remember_professional_price(connection, expanded, config, annual)
+                    _remember_professional_price(connection, expanded, config, annual, pilot, user_id)
                 connection.commit()
                 return _safe_url(session.get("url"), "checkout.stripe.com")
             if session.get("status") == "complete":
@@ -263,10 +280,11 @@ def create_checkout(user_id, database_path, environment=None, client=None, offer
         if offer == "professional":
             creator_tags = {"cenlio_offer": "professional"}
             if annual:creator_tags["cenlio_interval"]="year"
+            if pilot:creator_tags["cenlio_pilot"]=PILOT_METADATA
         session = _call(client.v1.checkout.sessions.create, {
             "mode": "subscription", "customer": customer_id,
             "locale": "fr-CA", "integration_identifier": "immoradar-premium-" + flow_suffix,
-            "client_reference_id": str(user_id), "line_items": [{"price_data": _professional_price_data(annual), "quantity": 1}] if offer == 'professional' else [{"price": config.price_id, "quantity": 1}],
+            "client_reference_id": str(user_id), "line_items": [{"price_data": _professional_price_data(annual, pilot), "quantity": 1}] if offer == 'professional' else [{"price": config.price_id, "quantity": 1}],
             "expand": ['line_items'] if offer == 'professional' else [],
             "metadata": creator_tags,
             "subscription_data": {"metadata": {"immoradar_user_id": str(user_id), **creator_tags}},
@@ -279,7 +297,7 @@ def create_checkout(user_id, database_path, environment=None, client=None, offer
         }, options={"idempotency_key": request_key})
         with connection:
             if offer == 'professional':
-                _remember_professional_price(connection, session, config, annual)
+                _remember_professional_price(connection, session, config, annual, pilot, user_id)
             connection.execute("UPDATE billing_checkouts SET session_id=? WHERE user_id=? AND request_key=?",
                                (session["id"], user_id, request_key))
         return _safe_url(session.get("url"), "checkout.stripe.com")
@@ -317,19 +335,25 @@ def _save_subscription(connection, subscription, config, client=None):
     items = (subscription.get("items") or {}).get("data", [])
     purchased_price = _id(items[0].get("price")) if len(items) == 1 else ""
     annual=subscription.get('metadata',{}).get('cenlio_interval')=='year'
-    table='annual_professional_prices' if annual else 'professional_prices'
-    approved = bool(purchased_price and connection.execute(f'SELECT 1 FROM {table} WHERE price_id=? AND mode=?', (purchased_price,config.mode)).fetchone())
-    professional = len(items) == 1 and _is_professional_price(items[0].get('price'), approved, annual) and subscription.get('metadata', {}).get('cenlio_offer') == 'professional'
+    pilot = subscription.get('metadata',{}).get('cenlio_pilot') == PILOT_METADATA
+    if pilot:
+        approved = bool(annual and purchased_price and eligible_in_connection(connection, account["user_id"])
+                        and connection.execute("SELECT 1 FROM professional_pilot_prices WHERE price_id=? AND mode=? AND user_id=?",
+                                               (purchased_price,config.mode,account["user_id"])).fetchone())
+    else:
+        table='annual_professional_prices' if annual else 'professional_prices'
+        approved = bool(purchased_price and connection.execute(f'SELECT 1 FROM {table} WHERE price_id=? AND mode=?', (purchased_price,config.mode)).fetchone())
+    professional = len(items) == 1 and _is_professional_price(items[0].get('price'), approved, annual, pilot) and subscription.get('metadata', {}).get('cenlio_offer') == 'professional'
     eligible = len(items) == 1 and (purchased_price == config.price_id or professional) and bool(purchased_price) and items[0].get("quantity") == 1
     status = subscription.get("status", "unknown") if eligible else "ineligible"
     until = int(items[0].get("current_period_end") or subscription.get("current_period_end") or 0) if eligible else 0
-    if professional and status == 'active':
+    if professional and (status == 'active' or (pilot and status == 'trialing')):
         invoice = subscription.get('latest_invoice') or {}
         if isinstance(invoice, str):
             invoice = _call(client.v1.invoices.retrieve, invoice) if client else {}
         # A debit payment can leave a subscription active before funds settle.
         # The latest invoice must be paid before professional access is granted.
-        if (invoice.get('status') != 'paid' or not _mode_matches(invoice, config)
+        if ((pilot and status == 'trialing') or invoice.get('status') != 'paid' or not _mode_matches(invoice, config)
                 or _id(invoice.get('customer')) != customer_id):
             status, until = 'payment_pending', 0
     # Do not let an old canceled subscription overwrite a replacement.

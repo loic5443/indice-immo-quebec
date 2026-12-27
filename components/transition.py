@@ -11,6 +11,7 @@ from services.billing_service import BillingError, billing_account, create_check
 from services.transition_report import CHECKS, METHOD, cad, report_pdf
 from components.billing import handle_billing_return
 from components.readable_table import readable_table
+from services.pilot_offer_service import PILOT_LABEL, eligible as pilot_eligible, redeem_invitation
 
 
 def _open_account(signup=False):
@@ -56,35 +57,52 @@ def _results(raw, label, version=1, demo=False):
     st.caption('Partagez le PDF avec les personnes autorisées. Aucun dossier n’est publié automatiquement. Le client ne dispose pas d’un accès partagé en ligne à ce stade.')
 
 
-def _billing(user):
+def _billing(user, database_path=None):
+    database_path = DATABASE_PATH if database_path is None else database_path
     if not user:
         st.button('Créer mon compte professionnel', on_click=_open_account, args=(True,), key='pro_signup', type='primary')
         return
-    account = billing_account(user['id'], DATABASE_PATH)
+    account = billing_account(user['id'], database_path)
     if account:
         if st.button('Actualiser mon abonnement', key='pro_refresh'):
             try:
-                refresh_subscription(user['id'], DATABASE_PATH)
+                refresh_subscription(user['id'], database_path)
                 st.rerun()
             except BillingError as error:
                 st.error(str(error))
         if st.button('Factures et annulation', key='pro_portal'):
             try:
-                st.session_state['pro_portal_link'] = (user['id'], create_portal(user['id'], DATABASE_PATH))
+                st.session_state['pro_portal_link'] = (user['id'], create_portal(user['id'], database_path))
             except BillingError as error:
                 st.error(str(error))
         portal = st.session_state.get('pro_portal_link')
         if portal and portal[0] == user['id']:
             st.link_button('Ouvrir la facturation sécurisée', portal[1])
     if not account or account['status'] in {'none','canceled','incomplete_expired'}:
-        plan=st.radio('Facturation', ['199 $ CA par mois','1 999 $ CA par an'],key='pro_frequency')
+        has_pilot = pilot_eligible(user['id'], database_path)
+        if not has_pilot:
+            with st.expander("Vous avez reçu une invitation privée ?"):
+                st.caption("Le code est réservé à l’adresse courriel à laquelle Cenlio l’a transmis.")
+                with st.form("pro_private_pilot", clear_on_submit=True):
+                    code = st.text_input("Code d’invitation privé", type="password")
+                    redeem = st.form_submit_button("Activer mon invitation")
+                if redeem:
+                    if redeem_invitation(user['id'], code, database_path):
+                        st.rerun()
+                    else:
+                        st.error("Invitation invalide ou non associée à ce compte.")
+        else:
+            st.info("Votre invitation privée est activée. Vous pouvez choisir votre tarif annuel réservé de 999 $ CA, taxes en sus.")
+        annual_label = PILOT_LABEL if has_pilot else '1 999 $ CA par an'
+        plan=st.radio('Facturation', ['199 $ CA par mois',annual_label],key=f'pro_frequency_{user["id"]}_{has_pilot}')
         annual=plan.endswith('par an')
+        pilot=annual and has_pilot
         st.caption('Un utilisateur. 5 nouveaux dossiers immobiliers par mois et accès aux dossiers IA. IA limitée à 3 tentatives par compte et 30 pour tout le site par jour UTC, dont 10 réservées aux abonnés, échecs compris. Disponibilité non garantie. Aucune facturation de dépassement.')
-        accepted = st.checkbox(f'J’accepte le paiement de {plan}, taxes en sus, avec renouvellement automatique. Annulation du renouvellement dans la facturation.', key='pro_conditions_'+str(annual))
+        accepted = st.checkbox(f'J’accepte le paiement de {plan}, taxes en sus, avec renouvellement automatique. Annulation du renouvellement dans la facturation.', key=f'pro_conditions_{user["id"]}_{annual}_{pilot}')
         st.markdown('[Conditions](/conditions) · [Confidentialité](/confidentialite)')
         if st.button('Choisir Cenlio Professionnel — '+plan, disabled=not accepted, key='pro_checkout', type='primary'):
             try:
-                url = create_checkout(user['id'], DATABASE_PATH, offer='professional_annual' if annual else 'professional')
+                url = create_checkout(user['id'], database_path, offer='professional_annual_pilot' if pilot else ('professional_annual' if annual else 'professional'))
                 st.session_state['pro_checkout_link'] = (user['id'],url,plan)
             except BillingError as error:
                 st.error(str(error))

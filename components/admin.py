@@ -76,6 +76,32 @@ def _capacity(actor):
  if d['week']: st.dataframe(d['week'],hide_index=True,width='stretch')
 
 
+def _show_pilot_admin(actor):
+ from services.pilot_offer_service import PILOT_LIMIT, admin_summary, issue_invitation, revoke_pending
+ with st.expander("Offre pilote annuelle privée · 999 $ CA + taxes"):
+  summary=admin_summary(actor,DATABASE_PATH)
+  st.caption(f"{summary['pending']} invitations non utilisées · {summary['redeemed']} comptes associés · maximum {PILOT_LIMIT}. Le tarif annuel public reste à 1 999 $ CA.")
+  st.write("Émettre une invitation seulement après la réponse d'un des cinq prospects du 22 décembre 2026. Vérifier l'adresse d'origine et remettre le code directement à ce destinataire. Le code ne s'applique qu'à un compte associé à cette adresse. Aucun paiement ni message n'est envoyé par cette action.")
+  with st.form("professional_pilot_issue",clear_on_submit=True):
+   email=st.text_input("Adresse exacte du prospect")
+   confirmed=st.checkbox("Je confirme que cette adresse appartient à un des cinq prospects admissibles.")
+   issue=st.form_submit_button("Créer ou renouveler le code privé")
+  if issue:
+   if not confirmed: st.error("Confirmation requise.")
+   else:
+    try:
+     code=issue_invitation(actor,email,DATABASE_PATH)
+     st.success("Code privé créé. Copiez-le maintenant; un renouvellement invalide l’ancien code non utilisé.")
+     st.code(code)
+    except (ValueError,PermissionError) as error: st.error(str(error))
+  with st.form("professional_pilot_revoke",clear_on_submit=True):
+   email=st.text_input("Adresse d'une invitation non utilisée")
+   revoke=st.form_submit_button("Retirer cette invitation non utilisée")
+  if revoke:
+   if revoke_pending(actor,email,DATABASE_PATH): st.success("Invitation retirée.")
+   else: st.info("Aucune invitation non utilisée correspondante. Les droits déjà associés sont conservés.")
+
+
 def show_admin():
  if not is_authenticated() or current_user().get("role")!="admin": st.error("Accès Administration refusé.");return
  repo=SQLiteRepository(DATABASE_PATH); actor=current_user()["id"]
@@ -83,6 +109,7 @@ def show_admin():
   settings=dict(c.execute("SELECT * FROM beta_settings WHERE id=1").fetchone()); accounts=c.execute("SELECT COUNT(*) FROM users").fetchone()[0]
  st.html("<h1>Administration</h1>")
  _capacity(actor)
+ _show_pilot_admin(actor)
  with st.expander("Paiements à vérifier",expanded=True):
   reviews=open_reviews(actor,DATABASE_PATH)
   if not reviews: st.caption("Aucun dossier de facturation en attente de vérification.")

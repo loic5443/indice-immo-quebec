@@ -111,18 +111,23 @@ def main():
     os.environ.update(env)
     from data.database import initialize_database
     initialize_database(Path(env["IMMORADAR_DATABASE_PATH"]))
-    from scripts.usage_report import log_usage_report
-    threading.Thread(target=log_usage_report, args=(env["IMMORADAR_DATABASE_PATH"],), daemon=True).start()
+    stop = threading.Event()
+    from scripts.usage_report import run_usage_reports
+    reporting = threading.Thread(target=run_usage_reports, args=(env["IMMORADAR_DATABASE_PATH"], stop), daemon=True)
+    reporting.start()
     from scripts.recovery_delivery_diagnostics import log_recovery_delivery
     threading.Thread(target=log_recovery_delivery, args=(env,), daemon=True).start()
     from scripts.support_recovery import run_support_recovery
     threading.Thread(target=run_support_recovery, args=(env, env["IMMORADAR_DATABASE_PATH"]), daemon=True).start()
     from scripts.document_ai_benchmark import run_benchmark
     threading.Thread(target=run_benchmark, args=(env,), daemon=True).start()
-    stop = threading.Event()
     for sig in (signal.SIGTERM, signal.SIGINT):
         signal.signal(sig, lambda *_: stop.set())
-    return supervise(service_commands(env), env, stop)
+    try:
+        return supervise(service_commands(env), env, stop)
+    finally:
+        stop.set()
+        reporting.join(timeout=1)
 
 
 if __name__ == "__main__":
