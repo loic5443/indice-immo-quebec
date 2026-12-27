@@ -167,8 +167,12 @@ def _library(user,path):
 
 def show_workspace(path,user,enabled,allowed,examples):
     st.markdown('<p class="cenlio-kicker">CENLIO · VOTRE ESPACE DE TRAVAIL</p>',unsafe_allow_html=True)
-    st.title('Vos documents entrent.\nVotre dossier prend forme.')
-    st.write('Rénovation, factures et fournisseurs : rassemblez les renseignements sans tout retaper.')
+    st.title('Dossiers IA — préparez vos documents de travail')
+    st.write('Trois types de dossiers IA sont disponibles actuellement :')
+    st.markdown('**Travaux et rénovation** — soumission ou avenant : travaux, montants, dates, matériaux et conditions.\n\n'
+                '**Factures et reçus** — fournisseur, numéro, date, sous-total, taxes et total; export CSV après vérification.\n\n'
+                '**Fiche fournisseur** — coordonnées commerciales, numéro d’entreprise et service proposé, si indiqués.')
+    st.caption('Ces parcours préparent des dossiers de travail à vérifier, pas des démarches officielles complètes. Un document mal adapté peut donner un résultat incomplet; sans renseignement vérifiable, aucun dossier n’est produit. Le Dossier immobilier « vendre pour acheter » est un outil distinct.')
     st.markdown('<div class="cenlio-steps"><span><b>1</b> Déposez</span><span><b>2</b> Vérifiez</span><span><b>3</b> Téléchargez</span></div>',unsafe_allow_html=True)
     owner=user['id'] if user else None
     if st.session_state.get('dossier_ai_owner')!=owner:
@@ -206,7 +210,7 @@ def show_workspace(path,user,enabled,allowed,examples):
             st.info('Votre essai est utilisé ou en cours. Vos dossiers enregistrés restent disponibles dans Mes dossiers.')
         elif enabled:
             st.markdown('### 1. Ajoutez vos documents')
-            profile=st.selectbox('Quel dossier préparez-vous?',list(PROFILES),format_func=lambda p:LABELS[p],key='dossier_ai_profile', filter_mode=None)
+            profile=st.selectbox('Choisissez l’un des 3 types de dossiers IA',list(PROFILES),format_func=lambda p:LABELS[p],key='dossier_ai_profile', filter_mode=None)
             st.session_state.setdefault('dossier_ai_label','Mon dossier')
             st.text_input('Nom du dossier',max_chars=100,key='dossier_ai_label',help='Un repère interne suffit, sans nom complet de client.')
             generation=st.session_state.get('dossier_ai_generation',0)

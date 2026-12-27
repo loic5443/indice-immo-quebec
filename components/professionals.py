@@ -30,9 +30,9 @@ def _proposal(row):
 def show_professionals():
     st.title('Équipes et demandes professionnelles')
     st.write('L’offre Cenlio Professionnel à 199 CAD/mois ou 1 999 CAD/an comprend cinq nouveaux dossiers vendre pour acheter par mois, pour un utilisateur.')
-    st.button('Voir les dossiers professionnels et l’offre à 199 $', on_click=go_to, args=('Dossiers professionnels',), type='primary')
+    st.button('Voir le Dossier immobilier et l’offre à 199 $', on_click=go_to, args=('Dossiers professionnels',), type='primary')
     st.caption('Pour plusieurs utilisateurs ou davantage de dossiers : demandez une proposition adaptée. La visibilité commanditée reste sur devis, sans audience ni résultat garantis.')
-    st.caption('Les licences d’équipe en libre-service, les placements commandités et le réseau de mise en relation ne sont pas encore actifs. Les dossiers professionnels individuels sont une offre distincte.')
+    st.caption('Les licences d’équipe en libre-service, les placements commandités et le réseau de mise en relation ne sont pas encore actifs. Le Dossier immobilier et les Dossiers IA pour un utilisateur relèvent de l’offre Cenlio Professionnel.')
     st.subheader('Demander une proposition')
     st.write('Votre demande reste privée. Elle ne réserve aucun emplacement et ne vous engage à aucun paiement. Toute visibilité sera identifiée comme commanditée; aucun nombre de vues, de contacts ou de ventes n’est garanti.')
     if not is_authenticated():

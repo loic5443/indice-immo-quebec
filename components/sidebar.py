@@ -3,7 +3,7 @@
 import streamlit as st
 
 
-PRIMARY_PAGES = ["Accueil", "Dossiers IA", "Dossiers professionnels"]
+PRIMARY_PAGES = ["Accueil", "Dossiers IA", "Dossiers professionnels", "Démarches officielles"]
 LEGACY_PAGES = ["Mon budget", "Comparer mes offres", "Mes questions", "Analyser", "Mes propriétés", "Marché", "Premium"]
 SECONDARY_PAGES = LEGACY_PAGES + ["Dossiers IA", "Espace professionnels", "Espace créateur", "Mon compte", "À propos", "Confidentialité", "Donner mon avis", "Démonstration"]
 PAGE_ALIASES = {
@@ -45,10 +45,11 @@ def show_sidebar() -> str:
     st.sidebar.radio(
         "Navigation principale", PRIMARY_PAGES,
         index=None, key="primary_navigation", on_change=_primary_changed,
-        format_func=lambda page: {"Marché":"Comparer des villes", "Mes propriétés":"Mes dossiers", "Mes questions":"Renouvellement et frais"}.get(page,page),
+        format_func=lambda page: {"Dossiers professionnels":"Dossier immobilier", "Marché":"Comparer des villes", "Mes propriétés":"Mes dossiers", "Mes questions":"Renouvellement et frais"}.get(page,page),
         label_visibility="collapsed",
     )
 
+    st.sidebar.caption("IA : travaux et rénovation · factures et reçus · fiche fournisseur")
     st.sidebar.button("Équipes et devis", key="secondary_pros", width="stretch", on_click=_secondary, args=("Espace professionnels",))
     with st.sidebar.expander('Outils pour particuliers'):
         for destination in LEGACY_PAGES:

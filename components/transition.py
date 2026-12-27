@@ -114,9 +114,9 @@ def _billing(user, database_path=None):
 
 
 def show_transition():
-    st.title('Un client vend pour acheter? Préparez son dossier au même endroit.')
+    st.title('Dossier immobilier — vendre pour acheter')
     st.write('Rassemblez ses chiffres une fois. Comparez les dates, repérez le manque d’argent entre les transactions et remettez-lui un rapport clair.')
-    st.caption('Pour les courtiers hypothécaires et les professionnels de l’immobilier au Québec. Les hypothèses restent visibles; les décisions de financement restent celles du prêteur.')
+    st.caption('Pour les courtiers hypothécaires et les professionnels de l’immobilier au Québec. La lecture documentaire est locale, sans envoi au fournisseur IA. Les hypothèses restent visibles; les décisions de financement restent celles du prêteur.')
     user = current_user() if is_authenticated() else None
     handle_billing_return(user, DATABASE_PATH)
     demo_tab, work_tab, offer_tab = st.tabs(['Exemple', 'Mes dossiers', '199 $/mois'])

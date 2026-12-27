@@ -66,6 +66,38 @@ class ContractorPublicDisclosureTests(unittest.TestCase):
         self.assertEqual(response.headers['content-type'],'video/mp4')
         self.assertEqual(len(response.content),1024)
 
+    def test_three_supported_profiles_are_visible_and_immobilier_is_distinct(self):
+        from streamlit.testing.v1 import AppTest
+        from services.dossier_ai import PROFILES
+        from components.dossier_workflow import LABELS
+        self.assertEqual(set(PROFILES), {"renovation", "expenses", "supplier"})
+        labels = list(LABELS.values())
+        for source in (
+            "from components.home import show_home; show_home()",
+            "from components.dossier_workflow import show_workspace; show_workspace(None,None,True,False,lambda:None)",
+        ):
+            with self.subTest(source=source):
+                ui = AppTest.from_string(source).run(timeout=30)
+                self.assertEqual(list(ui.exception), [])
+                copy = " ".join(x.value for x in [*ui.markdown,*ui.subheader,*ui.caption,*ui.title])
+                for label in labels:
+                    self.assertIn(label, copy)
+                self.assertIn("aucun dossier n’est produit", copy)
+        menu = AppTest.from_string("from components.sidebar import show_sidebar; show_sidebar()").run(timeout=30)
+        self.assertEqual(list(menu.exception), [])
+        self.assertIn("Dossier immobilier", menu.sidebar.radio[0].options)
+        self.assertNotIn("Dossiers professionnels", menu.sidebar.radio[0].options)
+        self.assertTrue(any("travaux et rénovation · factures et reçus · fiche fournisseur" in item.value
+                            for item in menu.sidebar.caption))
+        landing = self.client.get(CONTRACTOR_PATH).text
+        for label in labels:
+            self.assertIn("<h2>" + label + "</h2>", landing)
+        self.assertIn("Ces trois parcours sont les seuls disponibles", landing)
+        self.assertIn("ne constituent pas encore des démarches officielles complètes", landing)
+        self.assertIn("aucun dossier n’est produit", landing)
+        self.assertIn("<h1>Dossier immobilier — vendre pour acheter</h1>",
+                      self.client.get("/professionnels").text)
+
     def test_public_conditions_annual_renewal_no_longer_conflicts(self):
         html=legal_document('conditions',{'IMMORADAR_BILLING_ENABLED':'1'})
         self.assertIn('Cenlio Professionnel coûte 199 $ CA par mois ou 1 999 $ CA par an',html)

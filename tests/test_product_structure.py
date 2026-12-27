@@ -8,7 +8,7 @@ from components.sidebar import PAGE_ALIASES, PRIMARY_PAGES
 
 class ProductStructureTests(unittest.TestCase):
     def test_primary_navigation_is_limited_to_document_destinations(self):
-        self.assertEqual(PRIMARY_PAGES, ["Accueil", "Dossiers IA", "Dossiers professionnels"])
+        self.assertEqual(PRIMARY_PAGES, ["Accueil", "Dossiers IA", "Dossiers professionnels", "Démarches officielles"])
         self.assertEqual(PAGE_ALIASES["Analyse immobilière"], "Analyser")
         self.assertEqual(PAGE_ALIASES["Mes analyses"], "Mes propriétés")
 
@@ -16,10 +16,14 @@ class ProductStructureTests(unittest.TestCase):
         from streamlit.testing.v1 import AppTest
 
         app = AppTest.from_string("import components.sidebar as page\npage.show_sidebar()").run(timeout=20)
-        self.assertEqual(app.radio(key="primary_navigation").options, PRIMARY_PAGES)
+        self.assertEqual(app.radio(key="primary_navigation").options, ["Accueil", "Dossiers IA", "Dossier immobilier", "Démarches officielles"])
         self.assertIn("👤 Se connecter et alertes", [button.label for button in app.button])
         app.radio(key="primary_navigation").set_value("Dossiers IA").run(timeout=20)
         self.assertEqual(app.session_state["main_navigation"], "Dossiers IA")
+        app.radio(key="primary_navigation").set_value("Dossiers professionnels").run(timeout=20)
+        self.assertEqual(app.session_state["main_navigation"], "Dossiers professionnels")
+        app.radio(key="primary_navigation").set_value("Démarches officielles").run(timeout=20)
+        self.assertEqual(app.session_state["main_navigation"], "Démarches officielles")
         app.button(key="legacy_navigation_Analyser").click().run(timeout=20)
         self.assertEqual(app.session_state["main_navigation"], "Analyser")
 
