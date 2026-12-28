@@ -74,8 +74,12 @@ if is_authenticated() and st.session_state.get("return_to_tool_after_auth") in {
 
 page = show_sidebar()
 show_measurement_choice()
-if page in {"Démonstration", "Analyser", "Premium"}:
-    measure({"Démonstration": "demo", "Analyser": "analysis_started", "Premium": "premium"}[page])
+measured_pages = {
+    "Démonstration": "demo", "Analyser": "analysis_started", "Premium": "premium",
+    "Dossiers IA": "ai_workspace_view",
+}
+if page in measured_pages:
+    measure(measured_pages[page])
 
 from components.tool_access import require_account
 if page in {"Analyser", "Mon budget", "Marché"} and not require_account(page):

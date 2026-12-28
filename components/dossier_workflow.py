@@ -14,7 +14,10 @@ LABELS={'renovation':'Travaux et rénovation','expenses':'Factures et reçus','s
 
 def _account(signup=False):
     st.session_state['return_to_tool_after_auth']='Dossiers IA'
-    if signup:st.session_state['account_entry_tab']='Créer un compte'
+    if signup:
+        from components.usage_measurement import measure
+        measure("ai_trial_intent")
+        st.session_state['account_entry_tab']='Créer un compte'
     go_to('Mon compte')
 
 
@@ -53,6 +56,15 @@ def _field(result,field,indices,key,previous=None):
         st.caption('Licence non repérée. Demandez le numéro RBQ à l’entreprise si nécessaire. Vous pouvez continuer sans ce numéro.')
     correction=st.text_input(label+' — à compléter',value=previous.get('value','') if previous else '',max_chars=300,key=key+'_manual')
     return None,correction
+
+
+def _show_selected_filenames(files):
+    """Display unambiguous original names; the native mobile chips abbreviate them."""
+    if files:
+        st.caption("Fichiers sélectionnés — noms complets :")
+        # Literal text, never interpret a filename as a Markdown link or HTML.
+        names = ["".join(ch if ch.isprintable() else "�" for ch in f.name) for f in files]
+        st.text("\n".join(f"{index}. {name}" for index, name in enumerate(names, 1)))
 
 
 def _metadata(profile):
@@ -177,6 +189,8 @@ def _results(user,path):
                                           dossier_id=meta.get('id'),expected_version=meta.get('version'))
                 row=workspace.load(user['id'],path,identifier)
                 st.session_state['dossier_ai_saved']={'id':identifier,'version':row['version']}
+                from components.usage_measurement import measure
+                measure("ai_dossier_saved")
                 st.success('Dossier enregistré. Retrouvez-le dans l’onglet « Mes dossiers ».')
             except (DossierAIError,PermissionError) as error:st.error(str(error))
 
@@ -230,7 +244,7 @@ def show_workspace(path,user,enabled,allowed,examples):
         left,right=st.columns(2)
         left.button('Créer mon compte gratuit',type='primary',on_click=_account,args=(True,),key='dossier_ai_signup',width='stretch')
         right.button('J’ai déjà un compte',on_click=_account,key='dossier_ai_login',width='stretch')
-        st.caption('Un premier brouillon IA réussi gratuit par compte, sans carte. Ensuite, 199 CAD/mois ou 1 999 CAD/an, plus taxes.')
+        st.caption('Un premier brouillon IA réussi gratuit par compte, sans carte. Ensuite, 199 CAD/mois ou 1 999 CAD/an, plus taxes applicables, s’il y a lieu.')
         examples();return
     from services.dossier_ai_service import access_state
     from components.transition import _billing
@@ -260,6 +274,7 @@ def show_workspace(path,user,enabled,allowed,examples):
             profile=st.selectbox('Choisissez l’un des 3 types de dossiers IA',list(PROFILES),format_func=lambda p:LABELS[p],key='dossier_ai_profile', filter_mode=None)
             generation=st.session_state.get('dossier_ai_generation',0)
             files=st.file_uploader('Glissez vos documents ici',type=['pdf','docx','txt','png','jpg','jpeg'],accept_multiple_files=True,max_upload_size=MAX_DOCUMENT_MIB,key=f'dossier_ai_files_{generation}')
+            _show_selected_filenames(files)
             st.caption(f'Un seul brouillon gratuit par compte. Ensuite, abonnement requis. Limite de 3 tentatives par compte et 30 pour tout le site par jour UTC, dont 10 réservées aux abonnés, échecs compris. 1 à 3 fichiers · PDF, Word, texte ou photo · {MAX_DOCUMENT_MIB} Mo par fichier, 8 Mo au total. Pour les dépenses : une facture ou un reçu par fichier.')
             batch=_batch(profile,provider,files)
             if st.session_state.get('dossier_ai_batch')!=batch:
@@ -284,12 +299,15 @@ def show_workspace(path,user,enabled,allowed,examples):
                 st.link_button('Données traitées par '+provider['name'],provider['data_url'])
             consent=st.checkbox('Je suis autorisé à utiliser ces documents et j’accepte la transmission de leur texte à '+provider['name']+'.',key=f'dossier_ai_consent_{batch}')
             if st.button('Préparer mon dossier',type='primary',disabled=state=='used' or not files or not consent,key='dossier_ai_prepare'):
+                from components.usage_measurement import measure
+                measure("ai_prepare_requested")
                 for key in ('dossier_ai_output','dossier_ai_selected','dossier_ai_review_pdf','dossier_ai_saved'):st.session_state.pop(key,None)
                 try:
                     with st.spinner('Lecture des documents, préparation des champs et du PDF…'):
                         output=prepare(user['id'],path,profile,[{'name':f.name,'content':f.getvalue()} for f in files],consent=consent)
                     st.session_state['dossier_ai_run']=st.session_state.get('dossier_ai_run',0)+1
                     st.session_state['dossier_ai_output']=output
+                    measure("ai_draft_prepared")
                 except (DossierAIError,PermissionError) as error:st.error(str(error))
             _results(user,path)
             if st.button('Effacer les fichiers et le résultat de cette session',key='dossier_ai_clear'):

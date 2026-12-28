@@ -92,18 +92,20 @@ def _billing(user, database_path=None):
                     else:
                         st.error("Invitation invalide ou non associée à ce compte.")
         else:
-            st.info("Votre invitation privée est activée. Vous pouvez choisir votre tarif annuel réservé de 999 $ CA, taxes en sus.")
+            st.info("Votre invitation privée est activée. Vous pouvez choisir votre tarif annuel réservé de 999 $ CA, taxes applicables, s’il y a lieu.")
         annual_label = PILOT_LABEL if has_pilot else '1 999 $ CA par an'
         plan=st.radio('Facturation', ['199 $ CA par mois',annual_label],key=f'pro_frequency_{user["id"]}_{has_pilot}')
         annual=plan.endswith('par an')
         pilot=annual and has_pilot
         st.caption('Un utilisateur. 5 nouveaux dossiers immobiliers par mois et accès aux dossiers IA. IA limitée à 3 tentatives par compte et 30 pour tout le site par jour UTC, dont 10 réservées aux abonnés, échecs compris. Disponibilité non garantie. Aucune facturation de dépassement.')
-        accepted = st.checkbox(f'J’accepte le paiement de {plan}, taxes en sus, avec renouvellement automatique. Annulation du renouvellement dans la facturation.', key=f'pro_conditions_{user["id"]}_{annual}_{pilot}')
+        accepted = st.checkbox(f'J’accepte le paiement de {plan}, taxes applicables, s’il y a lieu, avec renouvellement automatique. Annulation du renouvellement dans la facturation.', key=f'pro_conditions_{user["id"]}_{annual}_{pilot}')
         st.markdown('[Conditions](/conditions) · [Confidentialité](/confidentialite)')
         if st.button('Choisir Cenlio Professionnel — '+plan, disabled=not accepted, key='pro_checkout', type='primary'):
             try:
                 url = create_checkout(user['id'], database_path, offer='professional_annual_pilot' if pilot else ('professional_annual' if annual else 'professional'))
                 st.session_state['pro_checkout_link'] = (user['id'],url,plan)
+                from components.usage_measurement import measure
+                measure("checkout_started")
             except BillingError as error:
                 st.error(str(error))
         checkout = st.session_state.get('pro_checkout_link')

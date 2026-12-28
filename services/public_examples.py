@@ -82,7 +82,7 @@ def contractor_guide():
     body = """<p class="small">DOSSIERS IA POUR LES ENTREPRENEURS ET LES PME DU QUÉBEC</p>
 <h1>Dossiers IA : trois types de dossiers à préparer et vérifier</h1>
 <p class="lead">Cenlio aide à rassembler les renseignements lisibles et leurs sources, pour éviter de tout retaper lorsqu’un prix, une date ou un document change. Vous gardez le dernier mot sur les montants, les choix et les renseignements manquants.</p>
-<div class="actions"><a class="btn" href="/?dossiers_ia=1">Préparer mon dossier IA</a><a href="#exemple">Voir la démonstration fictive</a></div>
+<div class="actions"><a class="btn" href="/?dossiers_ia=1">Essayer gratuitement les Dossiers IA</a><a href="#exemple">Voir la démonstration fictive</a></div>
 <div class="grid">
 <section class="card"><h2>Travaux et rénovation</h2><p>Retrouvez les travaux décrits, les dates, les montants de soumissions et d’avenants et les éléments à confirmer. Une proposition non signée n’est pas une acceptation du client.</p></section>
 <section class="card"><h2>Factures et reçus</h2><p>Regroupez les justificatifs et vérifiez le fournisseur, les montants, les taxes et le total. Exportez les valeurs vérifiées en CSV. Cenlio ne remplace pas un logiciel comptable et ne détermine pas l’admissibilité fiscale.</p></section>

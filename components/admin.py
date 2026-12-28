@@ -78,7 +78,7 @@ def _capacity(actor):
 
 def _show_pilot_admin(actor):
  from services.pilot_offer_service import PILOT_LIMIT, admin_summary, issue_invitation, revoke_pending
- with st.expander("Offre pilote annuelle privée · 999 $ CA + taxes"):
+ with st.expander("Offre pilote annuelle privée · 999 $ CA + taxes applicables"):
   summary=admin_summary(actor,DATABASE_PATH)
   st.caption(f"{summary['pending']} invitations non utilisées · {summary['redeemed']} comptes associés · maximum {PILOT_LIMIT}. Le tarif annuel public reste à 1 999 $ CA.")
   st.write("Émettre une invitation seulement après la réponse d'un des dix prospects des 16 et 22 décembre 2026. Vérifier l'adresse d'origine et remettre le code directement à ce destinataire. Le code ne s'applique qu'à un compte associé à cette adresse. Aucun paiement ni message n'est envoyé par cette action.")

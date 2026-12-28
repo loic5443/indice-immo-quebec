@@ -79,12 +79,31 @@ zéro visiteur. Le rapport utilise des jours UTC, et le jour courant est partiel
 Un même identifiant de session peut être présent deux jours différents; pour une période
 de 7, 30 ou 90 jours, les totaux distincts figurent dans `sessions`.
 
+Les étapes anonymes sont des catégories fixes (espace IA, clic essai, création de compte,
+demande et réussite de préparation IA, enregistrement, passage à Stripe). Consentement
+explicite requis. Une session peut sauter une étape : `consented_stage_sessions` présente
+des nombres de sessions distinctes par événement, pas un taux causal ni une attribution de vente.
+La révocation efface les mesures de la session active; le compteur actif expire les
+dates de plus de 90 jours. Les copies de sauvegarde restent soumises à leur rétention
+distincte et ne doivent pas être utilisées pour reconstruire les sessions retirées.
+Aucun identifiant de compte, de document, URL, adresse IP ni empreinte n'est stocké dans
+ce compteur. Aucun filtre de robots ni compteur de personnes distinctes n'est revendiqué.
+
 Le rapport contient aussi des compteurs agrégés pour les comptes non administrateurs
 récemment créés et les dossiers IA réellement enregistrés, ainsi que les brouillons
 préparés. Ce sont des enregistrements encore présents dans la base; des comptes/dossiers
 de test peuvent y figurer. Un brouillon préparé n'est pas nécessairement enregistré
 ni facturé. La facturation réelle reste à confirmer dans Stripe, pas dans ces compteurs.
-Aucune modification au tarif ni au parcours de paiement.
+Les compteurs historiques restent bruts. `non_test_business_activity` exclut les
+administrateurs et les comptes de test explicitement listés par l'opérateur dans
+`CENLIO_METRICS_TEST_EMAILS` (adresses exactes séparées par virgule; ne jamais les
+inscrire dans le dépôt ni les journaux). Vérifier le champ
+`known_test_exclusion_configured` avant d'interpréter ces nombres; les tests non
+identifiés peuvent toujours y figurer, et les visites de test anonymes précédentes
+sont non distinguables. Un compte admin/test connecté retire aussi les événements
+de sa session active. Le décompte des ventes et des revenus réels relève de Stripe,
+pas des clics Stripe ni des abonnements. Aucune modification au tarif ou à la
+logique du parcours de paiement.
 
 ### Archivage des copies SQLite planifiées
 

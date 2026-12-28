@@ -34,7 +34,7 @@ def show_privacy() -> None:
     with consent:
         _privacy_card("VOTRE CHOIX", "Une adresse publique seulement avec accord", "La recherche d’adresse auprès de la source officielle MRNF est effectuée seulement après votre consentement. Vous pouvez toujours poursuivre votre analyse manuellement.")
     with telemetry:
-        _privacy_card("MESURES LIMITÉES", "Aucune adresse dans les mesures", "Les mesures analytiques sont désactivées par défaut. Si vous les activez, elles n’acceptent ni adresse, ni montant, ni comparable, ni mot de passe, ni contenu de rapport.")
+        _privacy_card("MESURES LIMITÉES", "Aucune adresse dans les mesures", "Les mesures de visite sont désactivées par défaut et indépendantes des consentements du compte. Si vous les activez, seuls les types d’étapes sont comptés par session aléatoire, sans courriel, montant, adresse, IP, empreinte, comparable, mot de passe ni contenu de rapport. Vous pouvez retirer votre accord pour cette session.")
 
     st.markdown("<div class='section-space compact-space'></div><p class='eyebrow'>CE QUI EST PARTAGÉ, ET CE QUI NE L’EST PAS</p><div class='section-title' role='heading' aria-level='2'>Une recherche publique reste ciblée.</div>", unsafe_allow_html=True)
     payment_copy = ("<div><span class='data-pill real'>PAIEMENT SÉCURISÉ</span><h3>Votre carte reste chez Stripe</h3><p>Lors d’un abonnement, Stripe reçoit votre courriel et les informations nécessaires au paiement. Cenlio conserve les identifiants et le statut de l’abonnement, sans conserver de numéro de carte.</p></div>"

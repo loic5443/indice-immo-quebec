@@ -179,6 +179,66 @@ class OfficialDossierTests(unittest.TestCase):
         self.assertFalse(run([self.r], [self.e], self.files, self.sources, dict(TENDER_CONTEXT, addenda_status="Addenda modifié"), token=token).ready)
         self.assertFalse(run([self.r], [self.e], self.files, self.sources, TENDER_CONTEXT, token=token, day=date(2026,12,28)).ready)
 
+    def test_pdf_compressed_actions_refused_but_inert_widgets_preserved(self):
+        # A PDF 1.5 object stream hides embedded action names from a raw-byte
+        # scan. This mimics the field-level JavaScript in real fillable forms.
+        # Synthetic fixture only; no script is run or interpreted.
+        import zlib
+        import struct
+
+        def compressed_pdf(action, annotation):
+            body = bytearray(b"%PDF-1.5\n%\xe2\xe3\xcf\xd3\n")
+            offsets = {}
+            def add(number, value):
+                offsets[number] = len(body)
+                body.extend(str(number).encode() + b" 0 obj\n" + value + b"\nendobj\n")
+            add(1, b"<< /Type /Catalog /Pages 2 0 R >>")
+            add(2, b"<< /Type /Pages /Count 1 /Kids [3 0 R] >>")
+            add(3, b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] /Annots [4 0 R] >>")
+            add(4, b"<< /Type /Annot /Subtype /Widget /Rect [0 0 20 20] " + annotation + b" >>")
+            compressed = zlib.compress(b"5 0 " + action)
+            add(6, b"<< /Type /ObjStm /N 1 /First 4 /Filter /FlateDecode /Length " + str(len(compressed)).encode() + b" >>\nstream\n" + compressed + b"\nendstream")
+            offsets[7] = len(body)
+            index = b"".join(struct.pack(">BIH", *entry) for entry in (
+                [(0, 0, 65535)] + [
+                    (2, 6, 0) if i == 5 else (1, offsets[i], 0)
+                    for i in range(1, 8)
+                ]
+            ))
+            add(7, b"<< /Type /XRef /Size 8 /Root 1 0 R /W [1 4 2] /Length " + str(len(index)).encode() + b" >>\nstream\n" + index + b"\nendstream")
+            body.extend(b"startxref\n" + str(offsets[7]).encode() + b"\n%%EOF\n")
+            return bytes(body)
+
+        active = compressed_pdf(b"<< /S /JavaScript /JS () >>", b"/A 5 0 R")
+        self.assertNotIn(b"/JavaScript", active)
+        self.assertNotIn(b"/JS", active)
+        from pypdf import PdfReader
+        reader = PdfReader(BytesIO(active), strict=True)
+        annot = reader.pages[0]["/Annots"][0].get_object()
+        self.assertEqual(annot["/A"]["/S"], "/JavaScript")
+        self.assertFalse(valid_file("dynamic.pdf", active))
+
+        field_action = compressed_pdf(b"<< /K << /S /JavaScript /JS () >> >>", b"/AA 5 0 R")
+        self.assertFalse(valid_file("dynamic-field.pdf", field_action))
+
+        inert = compressed_pdf(b"<< >>", b"/AA 5 0 R")
+        self.assertTrue(valid_file("static-widget.pdf", inert))
+
+        # Ordinary links don't trigger scripts or automatic actions.
+        link = compressed_pdf(b"<< /S /URI /URI (https://example.invalid/) >>", b"/A 5 0 R")
+        self.assertTrue(valid_file("static-link.pdf", link))
+
+        broken = compressed_pdf(b"<< >>", b"/A 8 0 R")
+        self.assertFalse(valid_file("missing-object.pdf", broken))
+
+        files = {"instructions.pdf": self.files["instructions.pdf"], "piece.pdf": active}
+        result = self.check(files=files)
+        self.assertFalse(result.ready)
+        self.assertTrue(any("Fichier à vérifier : piece.pdf" in x for x in result.blockers))
+        token = review_token([self.r], [self.e], files, source_names=self.sources, as_of=DAY)
+        with self.assertRaises(ValueError):
+            export_package([self.r], [self.e], files, token, DAY, source_names=self.sources)
+
     def test_bad_format_stops_package_even_optional_extra_and_path_traversal(self):
         cases = [b"%PDF-corrupt\n%%EOF", b"executable-data", b"", b"%PDF-/JavaScript\n%%EOF"]
         for value in cases:

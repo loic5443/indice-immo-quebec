@@ -98,6 +98,8 @@ def _start_new_account_session(email: str, password: str) -> dict | None:
     user = authenticate_user(email, password)
     if user is not None:
         st.session_state["current_user"] = user
+        from components.usage_measurement import measure
+        measure("account_created")
     return user
 
 

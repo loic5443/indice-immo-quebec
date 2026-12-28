@@ -149,6 +149,65 @@ def _ooxml_valid(data, ext):
         return False
 
 
+# The parser runs in a separate memory/CPU-limited worker. Many PDFs store
+# action dictionaries in compressed object streams, invisible to raw-byte
+# scans. Traverse reachable dictionaries (not decoded page content) in that
+# worker, following indirect references only once; fail closed on broken or
+# excessively complex object graphs. Empty additional-action dictionaries in
+# otherwise static AcroForms are not active actions.
+_PDF_ACTIVE_NAMES = frozenset((
+    "/JavaScript", "/JS", "/Launch", "/EmbeddedFiles", "/EmbeddedFile",
+    "/RichMedia", "/XFA", "/SubmitForm", "/ImportData",
+))
+_PDF_MAX_OBJECT_REFERENCES = 50000
+_PDF_MAX_GRAPH_ITEMS = 250000
+
+
+def _pdf_graph_has_no_active_content(root):
+    from pypdf.generic import ArrayObject, DictionaryObject, IndirectObject, NameObject
+
+    stack = [root]
+    indirect_seen = set()
+    item_count = 0
+    while stack:
+        item = stack.pop()
+        item_count += 1
+        if item_count > _PDF_MAX_GRAPH_ITEMS:
+            return False
+        if isinstance(item, IndirectObject):
+            identity = (item.idnum, item.generation)
+            if identity in indirect_seen:
+                continue
+            indirect_seen.add(identity)
+            if len(indirect_seen) > _PDF_MAX_OBJECT_REFERENCES:
+                return False
+            # Resolving an object stream exposes dictionary names but never
+            # executes a script or renders a page.
+            item = item.get_object()
+            if item is None:
+                return False
+        if isinstance(item, NameObject) and item in _PDF_ACTIVE_NAMES:
+            return False
+        if isinstance(item, DictionaryObject):
+            for key, value in item.items():
+                if key in _PDF_ACTIVE_NAMES:
+                    return False
+                if key in ("/AA", "/OpenAction"):
+                    # Empty /AA dictionaries are used by inert form widgets.
+                    # Anything else is unsupported automatic/extra behavior.
+                    action = value.get_object()
+                    if key != "/AA" or not isinstance(action, DictionaryObject) or len(action):
+                        return False
+                if len(stack) >= _PDF_MAX_GRAPH_ITEMS:
+                    return False
+                stack.append(value)
+        elif isinstance(item, ArrayObject):
+            if len(stack) + len(item) > _PDF_MAX_GRAPH_ITEMS:
+                return False
+            stack.extend(item)
+    return True
+
+
 def _valid_pdf(data):
     # Conservatively reject active-content object names (including escaped
     # names). Parsing is read-only; never render, evaluate or extract scripts.
@@ -166,7 +225,9 @@ def _valid_pdf(data):
         if "/AcroForm" in root and "/XFA" in root["/AcroForm"]:
             return False
         names = root.get("/Names")
-        return names is None or not any(k in names.get_object() for k in ("/JavaScript", "/EmbeddedFiles"))
+        if names is not None and any(k in names.get_object() for k in ("/JavaScript", "/EmbeddedFiles")):
+            return False
+        return _pdf_graph_has_no_active_content(root)
     except Exception:
         return False
 
@@ -364,6 +425,11 @@ def evaluate(requirements, evidence, files, current_verified, as_of, *, source_n
     valid = validate_files(files, validation_cache, check_new=check_new_files)
     if not all(valid.values()):
         blockers.append("Au moins un fichier a un format, un nom ou une structure invalide, ou sa vérification a été interrompue. Réessayez si le service est occupé.")
+        # The names stay within the private session. Pinpoint safe filenames
+        # so the user can replace the correct refused source or response.
+        for name, accepted in valid.items():
+            if not accepted and _safe_name(name):
+                blockers.append(f"Fichier à vérifier : {name}. PDF dynamique, actif, malformé ou trop complexe, format non pris en charge, ou contrôle interrompu.")
     evmap = {e.requirement_key: e for e in evs}
     references = set()
     for r in rqs:

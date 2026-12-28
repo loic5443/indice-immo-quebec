@@ -89,6 +89,7 @@ import components.dossier_ai as page
 import components.dossier_workflow as workflow
 from services.dossier_ai import report_pdf
 from services.dossier_ai_service import MAX_DOCUMENT_MIB, MAX_DOCUMENT_BYTES
+from components import usage_measurement
 from tests.test_dossier_workspace import fixture
 path=Path({str(self.path)!r})
 def prepare(owner,path,profile,documents,consent):
@@ -104,11 +105,15 @@ def upload(*args, **kwargs):
     assert kwargs['max_upload_size'] == MAX_DOCUMENT_MIB == 4
     assert MAX_DOCUMENT_BYTES == 4 * 1024 * 1024
     return files
-with patch.object(page,'DATABASE_PATH',path),patch.object(page,'is_authenticated',return_value=True),patch.object(page,'current_user',return_value={{'id':{self.owner}}}),patch.object(page,'configured',return_value=True),patch.object(page,'_show_examples',lambda:None),patch.object(workflow.st,'file_uploader',side_effect=upload),patch.object(workflow,'prepare',side_effect=prepare):
+with patch.object(page,'DATABASE_PATH',path),patch.object(page,'is_authenticated',return_value=True),patch.object(page,'current_user',return_value={{'id':{self.owner}}}),patch.object(page,'configured',return_value=True),patch.object(page,'_show_examples',lambda:None),patch.object(workflow.st,'file_uploader',side_effect=upload),patch.object(workflow,'prepare',side_effect=prepare),patch.object(usage_measurement,'DATABASE_PATH',path):
+    usage_measurement.show_measurement_choice()
     page.show_dossier_ai()
 '''
         app=AppTest.from_string(script).run(timeout=25)
         self.assertEqual(list(app.exception),[])
+        from services.usage_measurement import summary
+        self.assertEqual(summary(self.path)['visit'],0)
+        app.checkbox(key='usage_consent').check().run(timeout=25)
         app.selectbox(key='dossier_ai_profile').select('expenses').run(timeout=25)
         app.text_input(key='dossier_ai_label').set_value('Factures QA')
         app.text_input(key='dossier_ai_context_purpose').set_value('Rapprochement décembre')
@@ -119,6 +124,9 @@ with patch.object(page,'DATABASE_PATH',path),patch.object(page,'is_authenticated
         app.button(key='dossier_ai_prepare').click().run(timeout=25)
         self.assertEqual(list(app.exception),[])
         self.assertEqual(app.session_state['test_provider_called'],1)
+        self.assertEqual(summary(self.path)['ai_prepare_requested'],1)
+        self.assertEqual(summary(self.path)['ai_draft_prepared'],1)
+        self.assertEqual(summary(self.path)['ai_dossier_saved'],0)
         self.assertNotIn('context',app.session_state['dossier_ai_output']['result'])
         next(c for c in app.checkbox if c.label.startswith('J’ai vérifié')).check()
         next(b for b in app.button if b.label=='Préparer mon PDF vérifié').click().run(timeout=25)
@@ -142,6 +150,7 @@ with patch.object(page,'DATABASE_PATH',path),patch.object(page,'is_authenticated
         self.assertEqual(list(app.exception),[])
         rows=dossier_workspace.list_dossiers(self.owner,self.path)
         self.assertEqual(len(rows),1)
+        self.assertEqual(summary(self.path)['ai_dossier_saved'],1)
         record=dossier_workspace.load(self.owner,self.path,rows[0]['id'])
         self.assertEqual(record['result']['label'],record['label'])
         self.assertEqual(record['result']['context']['area'],'Montréal')

@@ -3,7 +3,15 @@ import streamlit as st
 from components.sidebar import go_to
 
 
+def _trial():
+    from components.usage_measurement import measure
+    measure("ai_trial_intent")
+    go_to("Dossiers IA")
+
+
 def _example():
+    from components.usage_measurement import measure
+    measure("ai_example_intent")
     st.session_state['dossier_examples_open']=True
     go_to('Dossiers IA')
 
@@ -22,9 +30,10 @@ def show_home():
       <div class="cenlio-preview-row"><span>Pièces manquantes</span><strong>À compléter</strong></div>
       <p class="cenlio-preview-note">Illustration du parcours · aucune donnée client</p></div></section>''',unsafe_allow_html=True)
     left,right=st.columns([2,1])
-    left.button('Préparer mon dossier',type='primary',on_click=go_to,args=('Dossiers IA',),key='home_document_ai',width='stretch')
+    left.button('Essayer gratuitement les Dossiers IA',type='primary',on_click=_trial,key='home_document_ai',width='stretch')
     right.button('Voir un dossier exemple',on_click=_example,key='home_pro_demo',width='stretch')
-    st.caption('Exemples sans inscription. Premier brouillon IA réussi gratuit par compte, puis 199 CAD/mois ou 1 999 CAD/an, taxes en sus. Limite de 3 tentatives par compte et 30 pour tout le site par jour UTC, dont 10 réservées aux abonnés.')
+    st.markdown('**Un premier brouillon IA réussi gratuit, sans carte.** Les exemples sont accessibles sans compte.')
+    st.caption('Ensuite : 199 CAD/mois ou 1 999 CAD/an, taxes applicables, s’il y a lieu. Limite de 3 tentatives par compte et 30 pour tout le site par jour UTC, dont 10 réservées aux abonnés.')
     st.button('Voir les offres et abonnements', on_click=go_to, args=('Premium',), key='home_offers', width='stretch')
     st.markdown('<div class="cenlio-steps"><span><b>1</b> Déposez vos fichiers</span><span><b>2</b> Vérifiez les propositions</span><span><b>3</b> Gardez votre dossier</span></div>',unsafe_allow_html=True)
     st.subheader('Les 3 types de dossiers IA disponibles')
@@ -49,7 +58,7 @@ def show_home():
     with st.expander('Vous travaillez en immobilier?'):
         st.write('Le Dossier immobilier est un outil distinct, sans envoi au fournisseur IA : vendre pour acheter, calendrier d’argent, chevauchement des transactions et rapport client.')
         st.button('Ouvrir le dossier immobilier',on_click=go_to,args=('Dossiers professionnels',),key='home_work',width='stretch')
-        st.caption('Inclus avec Cenlio Professionnel à 199 CAD/mois ou 1 999 CAD/an, cinq nouveaux dossiers immobiliers par mois pour un utilisateur, taxes en sus. Conditions détaillées avant paiement.')
+        st.caption('Inclus avec Cenlio Professionnel à 199 CAD/mois ou 1 999 CAD/an, cinq nouveaux dossiers immobiliers par mois pour un utilisateur, taxes applicables, s’il y a lieu. Conditions détaillées avant paiement.')
         for label,page in [('Mon budget d’achat','Mon budget'),('Comparer des hypothèques','Comparer mes offres'),('Analyser une propriété','Analyser')]:
             st.button(label,on_click=go_to,args=(page,),key='home_'+page)
     st.markdown('[Dossiers IA pour les entrepreneurs](/dossiers-ia-entrepreneurs-quebec) · [Parler à Cenlio](mailto:contactcenlio@gmail.com) · [Confidentialité](/confidentialite) · [Conditions](/conditions)')

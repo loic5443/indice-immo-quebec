@@ -7,6 +7,7 @@ No card details, full webhook payloads or provider exception messages are stored
 import hashlib
 import logging
 import os
+import re
 import time
 import uuid
 from contextlib import closing
@@ -32,6 +33,7 @@ class BillingConfig:
     app_url: str
     mode: str
     automatic_tax: bool = False
+    professional_tax_code: str | None = None
 
 
 def billing_config(environment=None):
@@ -57,7 +59,10 @@ def billing_config(environment=None):
     tax = env.get("IMMORADAR_STRIPE_AUTOMATIC_TAX_ENABLED", "0")
     if tax not in {"0", "1"}:
         raise BillingError("La configuration des taxes est invalide.")
-    return BillingConfig(key, hook, price, url, mode, tax == "1")
+    professional_tax_code = env.get("CENLIO_STRIPE_PROFESSIONAL_TAX_CODE", "").strip() if tax == "1" else ""
+    if professional_tax_code and not re.fullmatch(r"txcd_[0-9]{8}", professional_tax_code):
+        raise BillingError("La catégorie fiscale professionnelle est invalide. Aucun paiement n’est proposé.")
+    return BillingConfig(key, hook, price, url, mode, tax == "1", professional_tax_code or None)
 
 
 def _provider(config):
@@ -113,12 +118,23 @@ def _is_professional_price(price, approved=False, annual=False, pilot=False):
             and (price.get('recurring') or {}).get('interval_count', 1) == 1)
 
 
-def _professional_price_data(annual=False, pilot=False):
+def _professional_price_data(annual=False, pilot=False, *, config):
+    # Inline price_data creates a new Stripe product for each Checkout. When
+    # automatic taxes are enabled, the operator must explicitly configure the
+    # verified professional tax category; never infer it from another product.
+    if config.automatic_tax and not config.professional_tax_code:
+        raise BillingError("La catégorie fiscale professionnelle doit être confirmée avant de proposer un paiement.")
     if annual:
         name = 'Cenlio Professionnel — annuel pilote privé' if pilot else 'Cenlio Professionnel — annuel avec Dossiers IA'
-        return {'currency':'cad','unit_amount':PILOT_AMOUNT if pilot else 199900,'recurring':{'interval':'year'},'tax_behavior':'exclusive','product_data':{'name':name}}
-    return {'currency': 'cad', 'unit_amount': 19900, 'recurring': {'interval': 'month'},
-            'tax_behavior': 'exclusive', 'product_data': {'name': 'Cenlio Professionnel — Dossiers IA et 5 dossiers immobiliers par mois'}}
+        amount, interval = (PILOT_AMOUNT if pilot else 199900), 'year'
+    else:
+        name = 'Cenlio Professionnel — Dossiers IA et 5 dossiers immobiliers par mois'
+        amount, interval = 19900, 'month'
+    product = {'name': name}
+    if config.automatic_tax:
+        product['tax_code'] = config.professional_tax_code
+    return {'currency': 'cad', 'unit_amount': amount, 'recurring': {'interval': interval},
+            'tax_behavior': 'exclusive', 'product_data': product}
 
 
 def _remember_professional_price(connection, session, config, annual=False, pilot=False, user_id=None):
@@ -148,6 +164,7 @@ def professional_price(config, client, database_path=None, annual=False):
     Inline prices are not reused for sales. Only server-created, verified price
     IDs are accepted by the subscription entitlement boundary.
     """
+    price_data = _professional_price_data(annual, config=config)
     if database_path is None:
         from data.database import DATABASE_PATH
         database_path = DATABASE_PATH
@@ -172,7 +189,7 @@ def professional_price(config, client, database_path=None, annual=False):
         session = _call(client.v1.checkout.sessions.create, {
             'mode':'subscription', 'customer':customer['id'], 'locale':'fr-CA',
             'integration_identifier':'cenlio-pro-probe-' + uuid.uuid4().hex[:8],
-            'line_items':[{'price_data':_professional_price_data(annual),'quantity':1}],
+            'line_items':[{'price_data':price_data,'quantity':1}],
             'metadata':{'purpose':'cenlio_professional_preflight'}, 'expand':['line_items'],
             'success_url':config.app_url+'/?pros=1', 'cancel_url':config.app_url+'/?pros=1',
             'billing_address_collection':'required', 'customer_update':{'address':'auto'},
@@ -219,6 +236,7 @@ def create_checkout(user_id, database_path, environment=None, client=None, offer
     if annual:offer='professional'
     if offer not in {"premium", "professional"}:
         raise BillingError("Offre inconnue.")
+    pro_price_data = _professional_price_data(annual, pilot, config=config) if offer == "professional" else None
     client = client or _provider(config)
     # The private price is created only inside the authorized Checkout, then
     # validated and bound to that exact account. No extra preflight purchase.
@@ -284,7 +302,7 @@ def create_checkout(user_id, database_path, environment=None, client=None, offer
         session = _call(client.v1.checkout.sessions.create, {
             "mode": "subscription", "customer": customer_id,
             "locale": "fr-CA", "integration_identifier": "immoradar-premium-" + flow_suffix,
-            "client_reference_id": str(user_id), "line_items": [{"price_data": _professional_price_data(annual, pilot), "quantity": 1}] if offer == 'professional' else [{"price": config.price_id, "quantity": 1}],
+            "client_reference_id": str(user_id), "line_items": [{"price_data": pro_price_data, "quantity": 1}] if offer == 'professional' else [{"price": config.price_id, "quantity": 1}],
             "expand": ['line_items'] if offer == 'professional' else [],
             "metadata": creator_tags,
             "subscription_data": {"metadata": {"immoradar_user_id": str(user_id), **creator_tags}},

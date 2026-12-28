@@ -487,3 +487,35 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   [data-testid="stTabs"] [role="tablist"] { overflow-x: auto; }
   [data-testid="stTabs"] [role="tab"] { flex-shrink: 0; min-height: 44px; }
 }
+
+/* The WebKit phone viewport showed 38px text fields and 15–32px controls.
+   Keep common actions reachable on narrow screens and touch-oriented landscape. */
+@media (max-width: 600px), (hover: none) and (pointer: coarse) {
+  [data-testid="stMainBlockContainer"] :is(.stTextInput, .stNumberInput, .stDateInput) input {
+    min-height: 44px;
+  }
+  [data-testid="stMainBlockContainer"] :is([data-testid="stTextInput"], [data-testid="stSelectbox"], [data-testid="stMultiSelect"]) button,
+  [data-testid="stSidebarHeader"] button,
+  [data-testid="stSidebarCollapsedControl"] button,
+  [data-testid="stExpandSidebarButton"],
+  [data-testid="stWidgetLabel"] button {
+    min-width: 44px !important;
+    min-height: 44px !important;
+    flex-shrink: 0;
+  }
+  [data-testid="stMainBlockContainer"] [data-testid="stMultiSelect"] :is([role="group"], [data-baseweb="tag"]) {
+    flex-wrap: wrap;
+    min-width: 0;
+    max-width: 100%;
+  }
+  [data-testid="stMainBlockContainer"] [data-testid="stExpander"] summary {
+    min-height: 44px;
+  }
+  /* File lists and source citations remain literal but can wrap on a phone. */
+  [data-testid="stMainBlockContainer"] [data-testid="stText"],
+  [data-testid="stMainBlockContainer"] [data-testid="stText"] * {
+    white-space: pre-wrap !important;
+    overflow-wrap: anywhere;
+    min-width: 0;
+  }
+}
