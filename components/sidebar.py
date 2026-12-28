@@ -50,10 +50,11 @@ def show_sidebar() -> str:
     )
 
     st.sidebar.caption("IA : travaux et rénovation · factures et reçus · fiche fournisseur")
+    st.sidebar.button("Offres et abonnements", key="commercial_offers", width="stretch", on_click=_secondary, args=("Premium",))
     st.sidebar.button("Équipes et devis", key="secondary_pros", width="stretch", on_click=_secondary, args=("Espace professionnels",))
     with st.sidebar.expander('Outils pour particuliers'):
         for destination in LEGACY_PAGES:
-            label = {'Mes propriétés':'Mes analyses sauvegardées', 'Marché':'Comparer des villes', 'Premium':'Premium individuel — autres outils'}.get(destination,destination)
+            label = {'Mes propriétés':'Mes analyses sauvegardées', 'Marché':'Comparer des villes', 'Premium':'Premium individuel (dans les offres)'}.get(destination,destination)
             st.button(label, key='legacy_navigation_'+destination, width='stretch', on_click=_secondary, args=(destination,))
         st.button("Programme créateurs — offre individuelle", key="secondary_creators", width="stretch", on_click=_secondary, args=("Espace créateur",))
     st.sidebar.divider()

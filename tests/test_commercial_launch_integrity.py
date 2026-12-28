@@ -92,6 +92,9 @@ class SavedScenarioJourneyTests(unittest.TestCase):
         self.db = Path(self.temp.name) / "saved.sqlite"
         initialize_database(self.db)
         create_user("Client", "scenario@example.test", "long-password-test", self.db)
+        # Scenarios and resilience are premium-only in the current product.
+        with closing(sqlite3.connect(self.db)) as connection, connection:
+            connection.execute("UPDATE users SET plan='premium' WHERE id=1")
 
     def tearDown(self):
         self.temp.cleanup()

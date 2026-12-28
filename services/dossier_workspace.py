@@ -5,7 +5,7 @@ import hashlib
 import json
 import time
 from repositories.sqlite_repository import SQLiteRepository
-from services.dossier_ai import PROFILES, DossierAIError
+from services.dossier_ai import PROFILES, DossierAIError, working_context, working_label
 from services.dossier_ai_service import pilot_allowed
 
 
@@ -15,12 +15,15 @@ def _actor(db,actor):
 
 
 def _payload(result,label):
-    if not isinstance(label,str) or not 1<=len(label.strip())<=100:
+    if not isinstance(label,str) or not label.strip():
         raise DossierAIError('Donnez un nom au dossier, maximum 100 caractères.')
+    label=working_label(label)
     if not isinstance(result,dict) or not isinstance(result.get('profile'),str) or result.get('profile') not in PROFILES:
         raise DossierAIError('Dossier invalide.')
     data={k:deepcopy(v) for k,v in result.items() if k in {'profile','candidates','reviewed','selected','missing','conflicts','rejected','seconds','documents','usage'}}
-    data['label']=label.strip()
+    data['label']=label
+    context=working_context(result.get('context'))
+    if context:data['context']=context
     names=result.get('source_documents',[])
     if not isinstance(names,list) or len(names)>3 or any(not isinstance(v,str) or not 1<=len(v)<=80 for v in names):
         raise DossierAIError('Sources du dossier invalides.')

@@ -136,7 +136,7 @@ finally:
         self.assertIsNone(self._user())
         self.assertEqual(validate_invitation(self.invitation, self.database_path), "active")
 
-    def test_guest_analysis_requires_an_explicit_calculation(self):
+    def test_guest_cannot_get_analysis_even_after_explicit_calculation(self):
         source = f'''
 from pathlib import Path
 import components.property_analysis as page
@@ -164,8 +164,9 @@ finally:
         app.number_input(key="mortgage_rate").set_value(5.0)
         app.run()
         self._click(app, "Calculer mon analyse")
-        self.assertIn("ImmoScore", [item.label for item in app.metric])
-        self.assertIn("Créer mon espace gratuit", [item.label for item in app.button])
+        self.assertNotIn("ImmoScore", [item.label for item in app.metric])
+        self.assertNotIn("Sauvegarder mon dossier", [item.label for item in app.button])
+        self.assertNotIn("analysis_calculation_signature", app.session_state)
 
     def test_signed_in_analysis_is_saved_and_visible_in_my_properties(self):
         created, _ = register_beta_user(
@@ -178,10 +179,14 @@ from pathlib import Path
 import streamlit as st
 import components.property_analysis as analysis_page
 import components.saved_analyses as saved_page
+import components.tool_access as tool_page
 from data.database import authenticate_user, save_analysis, list_analyses
 database_path = Path({str(self.database_path)!r})
 user = authenticate_user("visitor@example.invalid", "test-password-only-456", database_path)
 originals = {{
+    "tool_db": tool_page.DATABASE_PATH,
+    "tool_auth": tool_page.is_authenticated,
+    "tool_user": tool_page.current_user,
     "analysis_db": analysis_page.DATABASE_PATH,
     "analysis_auth": analysis_page.is_authenticated,
     "analysis_user": analysis_page.current_user,
@@ -193,6 +198,9 @@ originals = {{
     "saved_alerts": saved_page.show_alert_center,
 }}
 try:
+    tool_page.DATABASE_PATH = database_path
+    tool_page.is_authenticated = lambda: True
+    tool_page.current_user = lambda: user
     analysis_page.DATABASE_PATH = database_path
     analysis_page.is_authenticated = lambda: True
     analysis_page.current_user = lambda: user
@@ -209,6 +217,9 @@ try:
     else:
         analysis_page.show_property_analysis()
 finally:
+    tool_page.DATABASE_PATH = originals["tool_db"]
+    tool_page.is_authenticated = originals["tool_auth"]
+    tool_page.current_user = originals["tool_user"]
     analysis_page.DATABASE_PATH = originals["analysis_db"]
     analysis_page.is_authenticated = originals["analysis_auth"]
     analysis_page.current_user = originals["analysis_user"]
@@ -234,6 +245,9 @@ finally:
         app.number_input(key="mortgage_rate").set_value(5.0)
         app.run()
         self._click(app, "Calculer mon analyse")
+        self.assertIn("ImmoScore", [item.label for item in app.metric])
+        with closing(SQLiteRepository(self.database_path)._connect()) as connection:
+            self.assertEqual(connection.execute("SELECT COUNT(*) FROM tool_allowances WHERE user_id=? AND tool='analysis'", (self._user()["id"],)).fetchone()[0], 1)
         self.assertIn("Sauvegarder mon dossier", [item.label for item in app.button])
         self._click(app, "Sauvegarder mon dossier")
         self.assertTrue(

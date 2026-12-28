@@ -38,6 +38,37 @@ class DossierAIError(ValueError):
     pass
 
 
+# Optional working context is user-declared metadata, not an extraction field.
+# It is never included in the provider schema / request or worker manifest.
+CONTEXT_FIELDS = {
+    'purpose': ('Objectif ou raison du dossier', 180),
+    'area': ('Ville ou secteur', 100),
+    'domain': ('Domaine d’activité', 100),
+}
+
+
+def working_context(value=None):
+    """Keep only bounded, known descriptive fields; no untrusted extra keys."""
+    if value is None:
+        return {}
+    if not isinstance(value, dict):
+        raise DossierAIError('Contexte du dossier invalide.')
+    result = {}
+    for key, (label, limit) in CONTEXT_FIELDS.items():
+        raw = value.get(key, '')
+        if not isinstance(raw, str) or len(raw) > limit or any(ord(c) < 32 or ord(c) == 127 for c in raw):
+            raise DossierAIError(label+' : renseignez une courte description sans retour à la ligne.')
+        if raw.strip():
+            result[key] = raw.strip()
+    return result
+
+
+def working_label(value, default='Dossier de travail'):
+    if not isinstance(value, str) or len(value) > 100 or any(ord(c) < 32 or ord(c) == 127 for c in value):
+        raise DossierAIError('Donnez un nom au dossier, maximum 100 caractères.')
+    return value.strip() or default
+
+
 def configured(env=None):
     env = os.environ if env is None else env
     if env.get('CENLIO_DOCUMENT_AI_PROVIDER', 'openai') == 'groq':

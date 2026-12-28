@@ -9,7 +9,7 @@ from zipfile import ZipFile
 from reportlab.pdfgen.canvas import Canvas
 
 from services.official_dossiers import (
-    Evidence, Requirement, evaluate, export_package, review_token, valid_file, validate_files,
+    Evidence, Requirement, evaluate, export_package, review_token, valid_file, validate_files, MAX_FILE_BYTES, MAX_OTHER_FILE_BYTES,
 )
 from services.official_requirements_reader import hints_from_blocks, read_source_hints
 from services import official_tender, official_fiscal, official_municipal
@@ -22,15 +22,29 @@ def pdf(text="Document fictif"):
     c.save()
     return output.getvalue()
 
+def large_pdf(size_mib=9, pages=1):
+    from pypdf import PdfWriter
+    from pypdf.generic import DecodedStreamObject, NameObject
+    writer = PdfWriter()
+    page = writer.add_blank_page(100, 100)
+    stream = DecodedStreamObject()
+    stream.set_data(b"%" + b"a" * (size_mib * 1024 * 1024) + b"\n")
+    page[NameObject("/Contents")] = writer._add_object(stream)
+    for _ in range(pages-1):
+        writer.add_blank_page(100, 100)
+    output = BytesIO()
+    writer.write(output)
+    return output.getvalue()
+
 
 DAY = date(2026, 12, 27)
 TENDER_CONTEXT = {
-    "issuer": "Organisme fictif", "notice_id": "FICTIF-2027",
+    "subject": "Entretien fictif des bâtiments", "issuer": "Organisme fictif", "notice_id": "FICTIF-2027",
     "notice_url": "https://www.quebec.ca/avis-fictif", "deadline_date": "2027-01-10",
     "deadline_time": "11:00", "submission_method": "PDF selon l’avis fictif", "addenda_status": "Aucun selon le cas fictif",
 }
 FISCAL_CONTEXT = {
-    "authority": "ARC", "procedure": "examen de déclaration", "period_start": "2025-01-01",
+    "request_subject": "Justificatifs fictifs de frais de véhicule", "authority": "ARC", "procedure": "examen de déclaration", "period_start": "2025-01-01",
     "period_end": "2025-12-31", "letter_date": "2026-12-12", "deadline": "2027-01-11",
     "channel": "portail", "verified_request": "oui", "reference_checked": "oui",
 }
@@ -39,7 +53,7 @@ MUNICIPAL_CONTEXT = dict(municipality=official_municipal.MUNICIPALITY, work_type
     authority_url="https://www.ville.valleyfield.qc.ca/certificat-dautorisation", form_mode="en ligne",
     form_url=official_municipal.FORM_URL, form_reference="Rénovation habitation, règlement 152-09",
     signature_needed="oui", case_requirement_count="2",
-    property_ref="IMMEUBLE FICTIF", scope_confirmed="oui", form_reviewed="oui", extra_confirmed="oui",
+    project_purpose="Réparation fictive après infiltration", property_ref="IMMEUBLE FICTIF", scope_confirmed="oui", form_reviewed="oui", extra_confirmed="oui",
     review_date="2026-12-27", applicant_role="propriétaire", mandate_needed="non",
     resolution_needed="non", roof_quote_needed="non", traffic_plan_needed="non", road_schedule_needed="non")
 
@@ -59,6 +73,30 @@ class OfficialDossierTests(unittest.TestCase):
 
     def check(self, r=None, e=None, files=None, sources=None, token="auto"):
         return run([self.r if r is None else r], [self.e if e is None else e], self.files if files is None else files, self.sources if sources is None else sources, token=token)
+
+    def test_hint_nonprinting_source_remains_traceable(self):
+        raw = "\u0081 Joindre le formulaire fictif."
+        hint = hints_from_blocks("fiche.pdf", [{"location": "p. 3", "text": raw, "ocr": False}])[0]
+        self.assertTrue(hint["cleaned"])
+        self.assertEqual(hint["excerpt"], "Joindre le formulaire fictif.")
+        self.assertEqual(hint["source"], "fiche.pdf")
+        self.assertEqual(hint["locator"], "p. 3, ligne de texte extrait 1")
+
+    def test_large_pdf_original_preserved_and_other_limits_unchanged(self):
+        original = large_pdf(15)
+        self.assertGreater(len(original), MAX_OTHER_FILE_BYTES)
+        self.assertLess(len(original), MAX_FILE_BYTES)
+        files = dict(self.files, **{"piece.pdf": original})
+        token = review_token([self.r], [self.e], files, source_names=self.sources, as_of=DAY)
+        cache = {}
+        self.assertTrue(evaluate([self.r], [self.e], files, token, DAY, source_names=self.sources, validation_cache=cache).ready)
+        package = export_package([self.r], [self.e], files, token, DAY, source_names=self.sources, validation_cache=cache)
+        with ZipFile(BytesIO(package)) as archive:
+            self.assertEqual(archive.read("pieces-a-verifier-pour-depot/piece.pdf"), original)
+        self.assertFalse(valid_file("other.txt", b"a" * (MAX_OTHER_FILE_BYTES+1)))
+        self.assertFalse(valid_file("too-big.pdf", b"a" * (MAX_FILE_BYTES+1)))
+        self.assertFalse(valid_file("too-many-pages.pdf", large_pdf(0,201)))
+        self.assertFalse(any(validate_files({"one.pdf":original, "two.pdf":original}).values()))
 
     def test_resource_worker_cache_exact_bytes_and_session_only(self):
         a = {}
@@ -150,7 +188,7 @@ class OfficialDossierTests(unittest.TestCase):
         self.assertFalse(valid_file("piece.exe", b"data"))
         self.assertFalse(self.check(files=dict(self.files, **{"Extra.pdf":pdf()})).ready)
         self.assertFalse(self.check(files=dict(self.files, **{"PiEcE.PDF":pdf()})).ready)
-        self.assertFalse(self.check(files=dict(self.files, **{"piece.pdf":b"a"*(8*1024*1024+1)})).ready)
+        self.assertFalse(self.check(files=dict(self.files, **{"piece.pdf":b"a"*(MAX_FILE_BYTES+1)})).ready)
 
     def test_archive_exact_original_and_internal_manifest(self):
         token = review_token([self.r], [self.e], self.files, source_names=self.sources, as_of=DAY)

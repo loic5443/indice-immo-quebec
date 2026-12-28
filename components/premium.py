@@ -4,20 +4,59 @@ from components.account import current_user, is_authenticated
 from components.sidebar import go_to
 from data.database import DATABASE_PATH
 from services.entitlements_service import can_use, quota_is_enforced
-from components.billing import available_offer, handle_billing_return, show_billing_actions
+from components.billing import available_offer, handle_billing_return, show_billing_actions, _open_account_for_premium
 from services.premium_interest_service import has_premium_interest, set_premium_interest
+from services.billing_service import BillingError, billing_config
 
 def _free_estimation_limit(quota_enforced):
     return ("Une estimation ImmoValue complète par mois", "1 complète / mois lorsque calculable") if quota_enforced else ("Quota mensuel désactivé pendant la bêta", "Quota bêta désactivé · estimations lorsque calculables")
 
 def show_premium():
-    st.button('Dossier immobilier : vendre pour acheter · 199 CAD/mois ou 1 999 CAD/an', on_click=go_to, args=('Dossiers professionnels',), key='premium_to_professional', width='stretch')
-    offer, billing_error = available_offer()
     user = current_user() if is_authenticated() else None
+    st.title('Les offres Cenlio pour votre entreprise')
     handle_billing_return(user, DATABASE_PATH)
+    st.write('Gagnez du temps sur vos documents de travail : retrouvez les renseignements et leurs sources, vérifiez-les et exportez vos dossiers.')
+    with st.container(border=True):
+        st.subheader('Cenlio Professionnel')
+        st.markdown('**199 CAD/mois ou 1 999 CAD/an, plus taxes applicables** · un utilisateur')
+        st.write('Trois types de dossiers IA : travaux et rénovation (soumissions et avenants), factures et reçus, fiche fournisseur.')
+        st.write('PDF à vérifier pour les trois types; export CSV des factures et reçus après vérification. Enregistrez les résultats dans votre espace privé si vous le souhaitez.')
+        st.caption('Premier brouillon IA réussi gratuit par compte, sans carte. Les échecs ne consomment pas cet essai. Ensuite, l’abonnement permet de nouvelles préparations IA.')
+        st.caption('Même avec abonnement : 3 tentatives par compte et 30 pour tout le site par jour UTC, dont 10 réservées aux abonnés, échecs compris. Aucun dépassement facturé automatiquement. Disponibilité selon le fournisseur.')
+        st.caption('Renouvellement automatique mensuel ou annuel selon votre choix; annulation du renouvellement dans la facturation. Cinq nouveaux dossiers immobiliers « vendre pour acheter » par mois sont aussi inclus, sans report.')
+        st.button('Essayer mes Dossiers IA', on_click=go_to, args=('Dossiers IA',), key='premium_try_ai', type='primary', width='stretch')
+        try:
+            config = billing_config()
+        except BillingError as error:
+            config = None
+            st.info(str(error))
+        if config:
+            from components.transition import _billing
+            with st.expander('Choisir ou gérer Cenlio Professionnel', expanded=True):
+                if config.mode == 'test':
+                    st.warning('Mode de test : aucun paiement réel. Utilisez uniquement une carte de test Stripe.')
+                if user:
+                    _billing(user, DATABASE_PATH)
+                else:
+                    st.button("Créer mon compte professionnel", on_click=_open_account_for_premium, key="pro_signup", type="primary", width="stretch")
+        else:
+            st.caption('Facturation professionnelle indisponible actuellement. Aucun paiement n’est demandé ici.')
+    with st.container(border=True):
+        st.subheader('Démarches officielles — accès sans abonnement')
+        st.write('Appels d’offres publics du Québec, justificatifs fiscaux (ARC ou Revenu Québec) et permis de rénovation municipal partout au Québec.')
+        st.write('Avec un compte gratuit, préparez les exigences officielles et les pièces de votre dossier, sans fournisseur IA. Téléchargez une archive ZIP si tous les contrôles sont satisfaits.')
+        st.caption('Cet outil ne déclenche aucun paiement. Cenlio ne signe ni ne dépose et ne garantit aucune acceptation; les exigences de l’autorité font foi.')
+        st.button('Préparer ma démarche officielle', on_click=go_to, args=('Démarches officielles',), key='premium_official', width='stretch')
+    st.button('Dossier immobilier : vendre pour acheter', on_click=go_to, args=('Dossiers professionnels',), key='premium_to_professional', width='stretch')
+    with st.expander('Autre offre : Premium individuel — immobilier et outils pour particuliers'):
+        _show_individual(user)
+
+
+def _show_individual(user):
+    offer, billing_error = available_offer()
     free_limit, free_comparison = _free_estimation_limit(quota_is_enforced(DATABASE_PATH))
-    st.title('Une autre maison en vue? Comparez avant de choisir.')
-    st.write('Avec Cenlio Premium, testez de nouveaux chiffres, comparez vos dossiers et gardez une trace de votre projet. Le prix demandé, la valeur estimée et votre budget restent des repères distincts.')
+    st.subheader('Cenlio Premium individuel — immobilier et outils pour particuliers')
+    st.write('Offre distincte de Cenlio Professionnel : elle ne débloque pas de nouvelles préparations IA. Avec Cenlio Premium, testez de nouveaux chiffres, comparez vos dossiers et gardez une trace de votre projet. Le prix demandé, la valeur estimée et votre budget restent des repères distincts.')
     if user and can_use(user, 'alerts'):
         st.success('Votre accès Premium est actif : dossiers, comparaisons, rapports et suivi disponibles.' if offer else 'Votre accès Premium bêta est actif : dossiers, comparaisons, rapports et suivi disponibles.')
     if billing_error:
@@ -25,7 +64,7 @@ def show_premium():
     elif offer is None:
         st.info('Premium est en préparation commerciale. Aucun paiement n’est demandé pendant la bêta privée.')
     with st.container(border=True):
-        st.subheader('Cenlio Premium — un compte individuel')
+        st.subheader('Premium individuel — un compte')
         if offer:
             st.markdown(f"<div class='plan-price'>{offer['price_label']}</div>", unsafe_allow_html=True)
             st.write('Pour comparer plusieurs possibilités et retrouver vos chiffres quand votre projet évolue.')

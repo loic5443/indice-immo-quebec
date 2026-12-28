@@ -182,8 +182,14 @@ def municipality_info(context):
     record = municipal_directory().get(code.strip())
     if not record or _fold(record[0]) != _fold(context.get("municipality")):
         return None
+    # The directory snapshot includes website text. Suggest an HTTPS link only
+    # when it is a conventional safe public URL; the user still verifies it.
+    website = record[2].strip() if isinstance(record[2], str) else ""
+    website_url = website if website.startswith("https://") else ("https://" + website if "://" not in website else "")
+    if not _https_url(website_url):
+        website_url = ""
     return {"code": code.strip(), "name": record[0], "designation": record[1], "website": record[2],
-            "directory_url": DIRECTORY_URL + "?field=municipalite&municipalite=" + code.strip()}
+            "website_url": website_url, "directory_url": DIRECTORY_URL + "?field=municipalite&municipalite=" + code.strip()}
 
 
 def _https_url(value):
@@ -256,6 +262,7 @@ def workflow_info(context=None):
         _field("municipality", "Municipalité ou territoire", "Nom exact dans le Répertoire gouvernemental (lien ci-dessus). Pour les noms identiques, le code distingue les territoires."),
         _field("municipal_code", "Code municipal officiel (5 chiffres)", "Code du Répertoire gouvernemental associé au nom et au lieu des travaux; conservez les zéros initiaux."),
         _field("work_type", "Nature précise des travaux et titre du permis/certificat", "Intitulé précis du parcours municipal confirmé pour ce projet; pas seulement « permis » ou « rénovation »."),
+        _field("project_purpose", "Projet et raison concrète des travaux", "Exemple fictif : refaire la toiture après infiltration, sans agrandissement; décrivez le projet réel sans données personnelles inutiles. Ce champ ne détermine pas les règles de permis."),
         _field("property_ref", "Référence du lieu des travaux", "Adresse, matricule ou lot réel utilisé par l’autorité, sans données non nécessaires."),
         _field("authority_name", "Autorité compétente", "Nom de la Ville, municipalité, MRC ou organisme qui traite officiellement la démarche."),
         _field("authority_url", "Lien officiel de l’autorité / fiche du répertoire", "Site public indiqué au Répertoire ou lien de la fiche précise du territoire. Lisez la source réelle, même pour un formulaire papier d’une autre autorité compétente."),
@@ -320,6 +327,7 @@ def validate_context(context, as_of=None):
         blockers.append("Indiquez le site officiel figurant au répertoire ou la fiche précise de ce territoire; vérifiez l’autorité compétente et ses exigences réelles.")
     for key, label, minimum in (
         ("work_type", "Nature précise des travaux et titre du permis ou certificat", 8),
+        ("project_purpose", "Projet et raison concrète des travaux", 3),
         ("property_ref", "Référence du lieu des travaux", 3),
         ("authority_name", "Autorité compétente", 3),
         ("form_reference", "Référence/titre exact et version ou date du formulaire officiel", 8),

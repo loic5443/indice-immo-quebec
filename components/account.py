@@ -302,6 +302,8 @@ def show_account() -> None:
 
     if st.session_state.get('return_to_tool_after_auth')=='Dossiers IA':
         st.write('Premier dossier IA gratuit par compte. Connectez-vous ou créez un compte pour déposer vos documents et garder vos dossiers privés.')
+    elif st.session_state.get('return_to_tool_after_auth')=='Démarches officielles':
+        st.write('Connectez-vous ou créez votre compte pour préparer votre démarche officielle dans une session privée. Vous retrouverez la démarche après connexion; aucun paiement ne démarre ici.')
     elif st.session_state.get('return_to_tool_after_auth')=='Dossiers professionnels':
         st.write("Connectez-vous ou créez votre compte professionnel pour retrouver votre espace privé. L’exemple fictif reste gratuit, sans compte. La création de compte ne déclenche aucun abonnement.")
         st.caption("Cenlio Professionnel : 199 CAD/mois ou 1 999 CAD/an, plus taxes applicables, pour un utilisateur et cinq nouveaux dossiers immobiliers par mois. L’abonnement se choisit ensuite dans l’espace professionnel.")
@@ -337,6 +339,12 @@ def show_account() -> None:
             if st.session_state.get('return_to_tool_after_auth')=='Dossiers IA':
                 referral_code = invitation_code = ''
                 st.caption('Après votre inscription, vous retrouverez vos dossiers IA.')
+            elif st.session_state.get('return_to_tool_after_auth')=='Démarches officielles':
+                with st.expander('Vous avez reçu un code créateur ou une invitation?'):
+                    referral_code = st.text_input('Code créateur (facultatif)', value=st.session_state.get('creator_referral', ''), max_chars=50)
+                    st.caption('Ce code associe votre inscription au créateur sans changer votre prix. Votre nom et votre courriel ne lui sont pas transmis.')
+                    invitation_code = st.text_input("Code d'invitation bêta (si requis)")
+                st.caption('Vous retrouverez la démarche officielle après inscription. Aucun abonnement ne démarre.')
             elif st.session_state.get('return_to_tool_after_auth')=='Dossiers professionnels':
                 referral_code = ""
                 with st.expander('Vous avez reçu un code d’invitation?'):

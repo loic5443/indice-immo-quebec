@@ -15,7 +15,7 @@ class MunicipalOfficialChecklistTests(unittest.TestCase):
                             authority_url="https://www.ville.valleyfield.qc.ca/certificat-dautorisation",
                             form_mode="en ligne", form_url=FORM_URL, form_reference="Rénovation habitation, règlement 152-09",
                             signature_needed="oui", case_requirement_count="2",
-                            property_ref="IMMEUBLE FICTIF", scope_confirmed="oui",
+                            project_purpose="Réparation fictive de toiture", property_ref="IMMEUBLE FICTIF", scope_confirmed="oui",
                             form_reviewed="oui", extra_confirmed="oui",
                             review_date="2026-12-27", applicant_role="propriétaire", mandate_needed="non",
                             resolution_needed="non", roof_quote_needed="non",

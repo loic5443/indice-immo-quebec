@@ -51,13 +51,16 @@ class ToolAccessTests(unittest.TestCase):
 
     def test_entry_point_requires_account_for_all_personal_tools(self):
         from streamlit.testing.v1 import AppTest
-        for page in ['Analyser', 'Mon budget', 'Marché']:
-            app = AppTest.from_file('indice_immo.py', default_timeout=25)
-            app.session_state['main_navigation'] = page
-            app.run()
-            self.assertFalse(app.exception)
-            self.assertTrue(any('Créer mon compte' in b.label for b in app.button), page)
-            self.assertEqual(len(app.number_input), 0, page)
+        from unittest.mock import patch
+        entry = Path(__file__).resolve().parents[1] / 'indice_immo.py'
+        with patch('data.database.initialize_database', lambda: initialize_database(self.db)):
+            for page in ['Analyser', 'Mon budget', 'Marché']:
+                app = AppTest.from_file(str(entry), default_timeout=25)
+                app.session_state['main_navigation'] = page
+                app.run()
+                self.assertFalse(app.exception)
+                self.assertTrue(any('Créer mon compte' in b.label for b in app.button), page)
+                self.assertEqual(len(app.number_input), 0, page)
 
     def test_privacy_export_contains_only_own_allowance(self):
         import json

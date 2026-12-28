@@ -8,7 +8,7 @@ class OfficialFiscalTests(unittest.TestCase):
     def setUp(self):
         self.today = date(2026, 12, 27)
         self.context = {
-            "authority": "ARC", "procedure": "examen de déclaration",
+            "request_subject": "Justificatifs fictifs de frais de véhicule", "authority": "ARC", "procedure": "examen de déclaration",
             "period_start": "2025-01-01", "period_end": "2025-12-31",
             "letter_date": "2026-12-12", "deadline": "2027-01-11",
             "channel": "portail", "verified_request": "oui",

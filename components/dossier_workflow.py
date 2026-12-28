@@ -1,11 +1,12 @@
 """A short document-to-report workflow with explicit review and opt-in storage."""
 import hashlib
+import json
 import os
 import streamlit as st
 from components.sidebar import go_to
-from services.dossier_ai import PROFILES,DossierAIError,provider_details,review,report_pdf
+from services.dossier_ai import PROFILES,DossierAIError,provider_details,review,report_pdf,CONTEXT_FIELDS,working_context,working_label
 from services.dossier_ai_service import prepare
-from services.dossier_presentation import groups,suggested_choice,review_documents,csv_export,expense_rows
+from services.dossier_presentation import groups,suggested_choice,review_documents,csv_export,review_checklist
 from services import dossier_workspace as workspace
 
 LABELS={'renovation':'Travaux et rénovation','expenses':'Factures et reçus','supplier':'Fiche fournisseur'}
@@ -54,11 +55,40 @@ def _field(result,field,indices,key,previous=None):
     return None,correction
 
 
+def _metadata(profile):
+    label=working_label(st.session_state.get('dossier_ai_label',''), LABELS[profile])
+    context=working_context({field:st.session_state.get('dossier_ai_context_'+field,'') for field in CONTEXT_FIELDS})
+    return label,context
+
+
+def _show_checklist(result):
+    rows=review_checklist(result)
+    for row in rows:
+        if row['document']:
+            st.text(row['document'])
+        if row['missing']:
+            st.caption('À compléter ou confirmer : '+', '.join(row['missing'])+'.')
+        if row['conflicts']:
+            st.warning('Valeurs à départager : '+', '.join(row['conflicts'])+'.')
+        if not row['missing'] and not row['conflicts']:
+            st.caption('Aucun champ non renseigné ni choix concurrent détecté. Vérifiez toujours les pièces.')
+
+
+def _matches_metadata(result,label,context):
+    return result.get('label')==label and working_context(result.get('context'))==context
+
+
 def _results(user,path):
     output=st.session_state.get('dossier_ai_output')
     if not output:return
     result=output['result']
     profile=result['profile']
+    try:
+        label,context=_metadata(profile)
+    except DossierAIError as error:
+        st.error(str(error))
+        return
+    metadata_key=hashlib.sha256(json.dumps([label,context],ensure_ascii=False,sort_keys=True).encode()).hexdigest()[:12]
     run=st.session_state.get('dossier_ai_run',0)
     key=f'dossier_ai_review_{user["id"]}_{run}'
     st.markdown('### 2. Vérifiez ce que Cenlio a trouvé')
@@ -68,7 +98,15 @@ def _results(user,path):
     c.metric('Traitement',f"{result.get('seconds',0):.1f} s")
     st.caption('Les valeurs uniques sont préremplies. Vérifiez les propositions et les autres valeurs disponibles. Vérifiez les sources avant de confirmer.')
     if result.get('rejected'):st.caption(f"{result['rejected']} proposition(s) sans preuve suffisante ont été écartées.")
-    st.download_button('Voir le brouillon PDF',output['pdf'],'Cenlio-brouillon.pdf','application/pdf',key=key+'_draft')
+    with st.expander('Repères pour la vérification',expanded=True):
+        _show_checklist(result)
+        st.caption('Certaines informations peuvent être non applicables à votre cas. Cette liste ne constitue pas une exigence officielle.')
+    if not result.get('reviewed'):
+        st.download_button('Voir le brouillon PDF',output['pdf'],'Cenlio-brouillon.pdf','application/pdf',key=key+'_draft')
+        st.caption('Le brouillon présente les résultats de lecture. Le nom et le contexte déclarés sont ajoutés au PDF après votre confirmation.')
+    elif _matches_metadata(result,label,context):
+        st.download_button('Voir le dernier PDF confirmé',output['pdf'],'Cenlio-dossier.pdf','application/pdf',key=key+'_draft')
+        st.caption('Dernière version enregistrée, avant toute nouvelle confirmation.')
     selections,corrections={},{}
     with st.form(key):
         if profile=='expenses':
@@ -105,30 +143,37 @@ def _results(user,path):
                         corrections[field]=st.text_input('Remplacer ces lignes',value=previous.get('value','') if previous and previous.get('origin')=='manual' else '',max_chars=300,key=key+'_'+field+'_manual')
                 else:
                     selections[field],corrections[field]=_field(result,field,range(len(result['candidates'])),key+'_'+field,previous)
-        checked=st.checkbox('J’ai vérifié les valeurs retenues et les éléments qui restent à compléter.',key=key+'_checked')
+        checked=st.checkbox('J’ai vérifié les valeurs retenues et les éléments qui restent à compléter.',key=key+'_checked_'+metadata_key)
         if st.form_submit_button('Préparer mon PDF vérifié',type='primary'):
             if not checked:
                 st.warning('Vérifiez les valeurs et cochez la confirmation avant de continuer.')
             else:
                 try:
                     selected=review_documents(result,selections,corrections) if profile=='expenses' else review(result,selections,corrections)
-                    selected['label']=st.session_state.get('dossier_ai_label',LABELS[profile])
+                    selected['label'],selected['context']=label,context
+                    pdf=report_pdf(selected)
                     st.session_state['dossier_ai_selected']=selected
-                    st.session_state['dossier_ai_review_pdf']=report_pdf(selected)
+                    st.session_state['dossier_ai_review_pdf']=pdf
                 except DossierAIError as error:st.error(str(error))
     selected=st.session_state.get('dossier_ai_selected')
+    if selected and not _matches_metadata(selected,label,context):
+        st.info('Le nom ou le contexte a changé. Revérifiez puis préparez le PDF pour appliquer ces modifications avant de télécharger ou enregistrer.')
+        return
     if selected:
         st.markdown('### 3. Téléchargez ou enregistrez votre dossier')
+        with st.expander('Ce qui reste à vérifier dans votre PDF',expanded=True):
+            _show_checklist(selected)
+            st.caption('Le dossier reste un document de travail, même après votre confirmation.')
         st.download_button('Télécharger mon dossier PDF',st.session_state['dossier_ai_review_pdf'],'Cenlio-dossier.pdf','application/pdf',type='primary',key=key+'_final')
         if profile=='expenses':
             st.download_button('Exporter les factures en CSV',csv_export(selected),'Cenlio-factures.csv','text/csv',key=key+'_csv')
             st.caption('Une ligne par document. Les montants ne sont pas additionnés et aucun droit fiscal n’est déterminé.')
         st.caption('Les téléchargements reprennent votre dernière confirmation. Après une modification, cliquez de nouveau sur « Préparer mon PDF vérifié ».')
-        save_consent=st.checkbox('Conserver ce dossier et ses extraits dans mon espace privé.',key=key+'_saveconsent')
+        save_consent=st.checkbox('Conserver ce dossier, son contexte et ses extraits dans mon espace privé.',key=key+'_saveconsent')
         if st.button('Enregistrer dans mes dossiers',disabled=not save_consent,key=key+'_save'):
             try:
                 meta=st.session_state.get('dossier_ai_saved',{})
-                identifier=workspace.save(user['id'],path,st.session_state.get('dossier_ai_label') or LABELS[profile],selected,consent=save_consent,
+                identifier=workspace.save(user['id'],path,selected['label'],selected,consent=save_consent,
                                           dossier_id=meta.get('id'),expected_version=meta.get('version'))
                 row=workspace.load(user['id'],path,identifier)
                 st.session_state['dossier_ai_saved']={'id':identifier,'version':row['version']}
@@ -201,6 +246,8 @@ def show_workspace(path,user,enabled,allowed,examples):
         st.session_state.update(dossier_ai_profile=profile,dossier_ai_label=restored['label'],dossier_ai_run=int(restored['updated_at']),
                                 dossier_ai_batch=_batch(profile,provider,[]),dossier_ai_output={'result':result,'pdf':report_pdf(result)},
                                 dossier_ai_saved={'id':restored['id'],'version':restored['version']})
+        for field,value in working_context(result.get('context')).items():
+            st.session_state['dossier_ai_context_'+field]=value
         st.success('Dossier chargé. Retrouvez ses valeurs dans « Préparer un dossier ».')
     prep,library=st.tabs(['Préparer un dossier','Mes dossiers'])
     with prep:
@@ -211,19 +258,28 @@ def show_workspace(path,user,enabled,allowed,examples):
         elif enabled:
             st.markdown('### 1. Ajoutez vos documents')
             profile=st.selectbox('Choisissez l’un des 3 types de dossiers IA',list(PROFILES),format_func=lambda p:LABELS[p],key='dossier_ai_profile', filter_mode=None)
-            st.session_state.setdefault('dossier_ai_label','Mon dossier')
-            st.text_input('Nom du dossier',max_chars=100,key='dossier_ai_label',help='Un repère interne suffit, sans nom complet de client.')
             generation=st.session_state.get('dossier_ai_generation',0)
             files=st.file_uploader('Glissez vos documents ici',type=['pdf','docx','txt','png','jpg','jpeg'],accept_multiple_files=True,key=f'dossier_ai_files_{generation}')
             st.caption('Un seul brouillon gratuit par compte. Ensuite, abonnement requis. Limite de 3 tentatives par compte et 30 pour tout le site par jour UTC, dont 10 réservées aux abonnés, échecs compris. 1 à 3 fichiers · PDF, Word, texte ou photo · 4 Mo par fichier, 8 Mo au total. Pour les dépenses : une facture ou un reçu par fichier.')
             batch=_batch(profile,provider,files)
             if st.session_state.get('dossier_ai_batch')!=batch:
+                if st.session_state.get('dossier_ai_output'):
+                    st.session_state.pop('dossier_ai_label',None)
+                    for field in CONTEXT_FIELDS:st.session_state.pop('dossier_ai_context_'+field,None)
+                    st.info('Les documents ou le type ont changé : le nom et le contexte du dossier précédent ont été effacés.')
                 for key in ('dossier_ai_output','dossier_ai_selected','dossier_ai_review_pdf','dossier_ai_saved'):st.session_state.pop(key,None)
                 st.session_state['dossier_ai_batch']=batch
+            st.session_state.setdefault('dossier_ai_label','Mon dossier')
+            st.text_input('Nom du dossier',max_chars=100,key='dossier_ai_label',help='Un repère interne suffit, sans nom complet de client.')
+            with st.expander('Préciser l’objectif du dossier (facultatif)'):
+                st.caption('Ces indications sont déclarées par vous, ne sont pas transmises à l’IA et figurent dans le PDF confirmé. Elles restent dans cette session sauf si vous choisissez d’enregistrer le dossier. N’inscrivez ni nom de client, ni adresse personnelle, NAS ou données bancaires.')
+                examples_by_field={'purpose':'Ex. comparaison de soumissions, suivi des dépenses','area':'Ex. Montréal, Montérégie','domain':'Ex. rénovation, entretien, commerce'}
+                for field,(field_label,limit) in CONTEXT_FIELDS.items():
+                    st.text_input(field_label,max_chars=limit,placeholder=examples_by_field[field],key='dossier_ai_context_'+field)
             with st.expander('Confidentialité et limites du pilote'):
                 st.write('Le texte extrait et les noms de fichiers sont envoyés à '+provider['name']+' pour préparer les champs. Le traitement peut avoir lieu hors Québec. N’ajoutez ni NAS, informations bancaires, pièces d’identité ni documents médicaux.')
                 st.write(provider['privacy'])
-                st.write('Les fichiers temporaires sont supprimés après lecture. Le résultat reste dans cette session; seul un enregistrement demandé par vous conserve les valeurs et extraits dans votre compte. Vous pouvez exporter ou supprimer vos dossiers.')
+                st.write('Les fichiers temporaires sont supprimés après lecture. Le résultat reste dans cette session; seul un enregistrement demandé par vous conserve les valeurs, le contexte déclaré et les extraits dans votre compte. Vous pouvez exporter ou supprimer vos dossiers.')
                 st.write('Pilote : 3 tentatives par compte et 30 pour tout le site par jour UTC, dont 10 réservées aux abonnés, échecs compris. La préparation vise moins de 30 secondes pour des fichiers lisibles; le transfert et votre vérification sont exclus. Un dépassement arrête la demande.')
                 st.link_button('Données traitées par '+provider['name'],provider['data_url'])
             consent=st.checkbox('Je suis autorisé à utiliser ces documents et j’accepte la transmission de leur texte à '+provider['name']+'.',key=f'dossier_ai_consent_{batch}')

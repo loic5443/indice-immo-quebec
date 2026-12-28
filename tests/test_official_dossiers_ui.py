@@ -4,13 +4,15 @@ Streamlit's test harness does not populate file upload controls. Stub only the
 upload byte-ingestion boundary; the UI's real validation and archive gate run.
 """
 from pathlib import Path
+from io import BytesIO
+from zipfile import ZipFile
 from unittest.mock import patch
 import unittest
 
 from streamlit.testing.v1 import AppTest
 
-from components.official_dossiers import PREFIX, WORKFLOWS
-from tests.test_official_dossiers import TENDER_CONTEXT, FISCAL_CONTEXT, MUNICIPAL_CONTEXT
+from components.official_dossiers import PREFIX, WORKFLOWS, _read_uploads, _append_upload, _SessionUpload
+from tests.test_official_dossiers import TENDER_CONTEXT, FISCAL_CONTEXT, MUNICIPAL_CONTEXT, large_pdf, pdf
 
 
 SCRIPT = """import streamlit as st
@@ -48,6 +50,10 @@ class OfficialUiTests(unittest.TestCase):
                 control = next((x for x in app.text_input if x.key == pref+"context_"+key),None)
                 if control:
                     control.set_value(val)
+                else:
+                    select = next((x for x in app.selectbox if x.key == pref+"context_"+key), None)
+                    if select:
+                        select.select(val)
             app.run()
         self.assertFalse(app.exception)
         self.assertTrue(any("non prêt" in x.value for x in app.error))
@@ -71,10 +77,90 @@ class OfficialUiTests(unittest.TestCase):
         self.assertFalse(app.exception)
         self.assertTrue(any("Prêt à déposer selon vos vérifications" in x.value for x in app.success))
         self.assertEqual(len(app.get("download_button")),1)
+        field = "subject" if slug == "official_tender" else "request_subject"
+        prepared = app.session_state[pref+"prepared_package"][1]
+        with ZipFile(BytesIO(prepared)) as archive:
+            report = archive.read("controle-interne/liste-de-controle.txt").decode()
+            self.assertIn(context[field], report)
+        app.text_input(key=pref+"context_"+field).set_value("Nouvel objet fictif").run()
+        self.assertFalse(app.get("download_button"))
+        self.assertFalse(one(app.checkbox, "J’ai comparé la réponse avec la source officielle (lisible, exacte, complète)").value)
         app.text_input(key=widget+"location").set_value("page 2, changement").run()
         self.assertFalse(app.get("download_button"))
         self.assertTrue(any("non prêt" in x.value for x in app.error))
         return app
+
+    def test_municipal_directory_prefill_saves_typing_not_confirmation(self):
+        app = self.app
+        app.selectbox(key=PREFIX+"workflow").select(next(k for k,v in WORKFLOWS.items() if v=="official_municipal")).run()
+        pref=PREFIX+"official_municipal_"
+        app.checkbox(key=pref+"consent").check().run()
+        app.selectbox(key=pref+"municipal_lookup").select("67050").run()
+        app.selectbox(key=pref+"context_scope_confirmed").select("oui").run()
+        app.button(key=pref+"prefill_authority").click().run()
+        self.assertFalse(app.exception)
+        self.assertIn("Châteauguay",app.text_input(key=pref+"context_authority_name").value)
+        self.assertEqual(app.text_input(key=pref+"context_authority_url").value,"https://www.ville.chateauguay.qc.ca")
+        for key in ("scope_confirmed","form_reviewed","extra_confirmed"):
+            self.assertEqual(app.selectbox(key=pref+"context_"+key).value,"")
+        self.assertFalse(app.get("download_button"))
+
+    def test_session_uploads_persist_rerun_remove_and_clear_on_switch(self):
+        script = "import components.official_dossiers as page\nfrom unittest.mock import patch\nwith patch.object(page, 'is_authenticated', return_value=True):\n    page.show_official_dossiers()"
+        app = AppTest.from_string(script, default_timeout=25).run()
+        pref = PREFIX+"official_tender_"
+        app.checkbox(key=pref+"consent").check().run()
+        self.assertEqual(len(app.get("file_uploader")),1)
+        store = pref+"stored_uploads"
+        original = pdf()
+        app.session_state[store] = [("source", _SessionUpload("instructions.pdf", original)), ("response", _SessionUpload("piece.pdf", pdf()))]
+        app.run()
+        app.text_input(key=pref+"context_subject").set_value("Entretien fictif").run()
+        self.assertEqual(app.session_state[store][0][1].getvalue(), original)
+        app.button(key=store+"_remove_1").click().run()
+        self.assertEqual(len(app.session_state[store]),1)
+        app.selectbox(key=PREFIX+"workflow").select(next(k for k,v in WORKFLOWS.items() if v=="official_fiscal")).run()
+        self.assertNotIn(store, app.session_state)
+        self.assertFalse(app.get("file_uploader"))
+
+    def test_incremental_upload_budget_and_original_preservation(self):
+        first = _SessionUpload("instructions.pdf", large_pdf(15))
+        entries, error = _append_upload([], "source", first)
+        self.assertFalse(error)
+        self.assertEqual(entries[0][1].getvalue(), first.getvalue())
+        before = entries
+        entries, error = _append_upload(entries, "response", _SessionUpload("second.pdf", large_pdf(15)))
+        self.assertTrue(error)
+        self.assertIs(entries, before)
+        entries, error = _append_upload(entries, "response", _SessionUpload("wrong.txt", b"x"*(8*1024*1024+1)))
+        self.assertTrue(error)
+        entries, error = _append_upload(entries, "response", _SessionUpload("INSTRUCTIONS.PDF", pdf()))
+        self.assertTrue(error)
+        entries, error = _append_upload(entries, "response", _SessionUpload("piece.pdf", pdf()))
+        self.assertFalse(error)
+        self.assertEqual([role for role,_ in entries], ["source", "response"])
+        self.assertEqual(len(entries), 2)
+        self.assertFalse(_read_uploads([entries[0][1]], [entries[1][1]])[3])
+
+    def test_large_pdf_through_real_upload_boundary_and_ui(self):
+        class Upload(BytesIO):
+            def __init__(self, name, data):
+                super().__init__(data)
+                self.name, self.size = name, len(data)
+        original = large_pdf(15)
+        inputs = [Upload("instructions.pdf", original)]
+        responses = [Upload("piece.pdf", pdf())]
+        result = _read_uploads(inputs, responses)
+        self.assertEqual(result[0]["instructions.pdf"], original)
+        self.assertFalse(result[3])
+        self.assertTrue(_read_uploads([Upload("wrong.txt", original)], responses)[3])
+        self.assertTrue(_read_uploads(inputs, [Upload("piece.pdf", original)])[3])
+        self.assertTrue(_read_uploads([Upload("too-big.pdf", b"x"*(16*1024*1024+1))], responses)[3])
+        script = SCRIPT.replace("from tests.test_official_dossiers import pdf", "from tests.test_official_dossiers import pdf, large_pdf").replace("pdf('L’entreprise doit joindre le formulaire fictif.')", "large_pdf(15)")
+        self.app = AppTest.from_string(script, default_timeout=25).run()
+        app = self._complete_manual("official_tender", TENDER_CONTEXT)
+        self.assertTrue(any("16 Mio par PDF" in x.value for x in app.caption))
+        self.assertTrue(any("25 pages" in x.value for x in app.caption))
 
     def test_tender_complete_and_source_change_removes_export(self):
         self._complete_manual("official_tender", TENDER_CONTEXT)
@@ -126,7 +212,7 @@ class OfficialUiTests(unittest.TestCase):
         self.assertFalse(app.exception)
         self.assertTrue(any("Prêt à déposer selon vos vérifications" in x.value for x in app.success))
         self.assertEqual(len(app.get("download_button")),1)
-        app.text_input(key=pref+"context_traffic_plan_needed").set_value("oui").run()
+        app.selectbox(key=pref+"context_traffic_plan_needed").select("oui").run()
         self.assertFalse(app.get("download_button"))
         self.assertTrue(any(exp.label=="Plan de maintien de la circulation signé" for exp in app.expander))
 
@@ -165,6 +251,15 @@ class OfficialUiTests(unittest.TestCase):
         self.assertFalse(app.exception)
         self.assertTrue(any("Prêt à déposer selon vos vérifications" in x.value for x in app.success))
         self.assertEqual(len(app.get("download_button")),1)
+        prepared = app.session_state[pref+"prepared_package"][1]
+        with ZipFile(BytesIO(prepared)) as archive:
+            report = archive.read("controle-interne/liste-de-controle.txt").decode()
+            self.assertIn(context["project_purpose"], report)
+            self.assertIn("Montréal", report)
+            self.assertIn("66023", report)
+        app.text_input(key=pref+"context_project_purpose").set_value("Autre raison fictive").run()
+        self.assertFalse(app.get("download_button"))
+        self.assertFalse(any(c.value for c in app.checkbox if c.label.startswith("J’ai comparé")))
         app.text_input(key=pref+"context_case_requirement_count").set_value("3").run()
         self.assertFalse(app.get("download_button"))
 

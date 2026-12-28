@@ -425,3 +425,65 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   color: #536174 !important; -webkit-text-fill-color: #536174; opacity: 1;
 }
 [role="option"][data-focused] { background: #d9eeec !important; color: #123f49 !important; }
+
+/* Narrow touch screens: preserve the reading order and keep document controls
+   inside their own containers. Do not hide evidence or clip the main page. */
+@media (max-width: 600px) {
+  [data-testid="stMainBlockContainer"] { padding-inline: .85rem; }
+  [data-testid="stMainBlockContainer"] :is(h1,h2,h3) {
+    overflow-wrap: anywhere;
+  }
+  [data-testid="stMainBlockContainer"] h1 {
+    font-size: clamp(1.65rem, 7vw, 2.1rem) !important;
+    line-height: 1.18 !important;
+  }
+  .cenlio-hero, .hero-image-panel, .account-summary, .dossier-preview,
+  .official-role-card, .save-analysis-panel { padding: 1rem; min-width: 0; }
+  .cenlio-hero h1.hero-title { font-size: clamp(1.65rem, 7vw, 2.1rem) !important; }
+  .cenlio-steps span, .cenlio-pills span { overflow-wrap: anywhere; min-width: 0; }
+  .cenlio-steps b { flex-shrink: 0; }
+  [data-testid="stHorizontalBlock"] { flex-wrap: wrap; }
+  [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] {
+    flex: 1 1 100% !important;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+  [data-testid="stWidgetLabel"], [data-testid="stWidgetLabel"] p,
+  [data-testid="stMarkdownContainer"] :is(p,li,a),
+  [data-testid="stCaptionContainer"], [data-testid="stExpander"] summary {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  [data-testid="stExpander"] summary,
+  [data-testid="stRadio"] label, [data-testid="stCheckbox"] label {
+    min-height: 44px;
+    align-items: center;
+  }
+  [data-testid="stFileUploaderDropzone"] {
+    flex-direction: column;
+    align-items: stretch;
+    gap: .75rem;
+    min-width: 0;
+    padding: .8rem;
+  }
+  [data-testid="stFileUploaderDropzone"] :is(button, [role="button"]) {
+    width: 100%;
+    min-height: 44px;
+    white-space: normal;
+  }
+  [data-testid="stFileChip"], [data-testid="stFileChipName"],
+  [data-testid="stFileUploaderDropzoneInstructions"],
+  [data-testid="stFileUploaderDropzoneInstructions"] span {
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  [data-testid="stFileChipDeleteBtn"] { min-width: 44px; min-height: 44px; flex-shrink: 0; }
+  /* iOS may zoom when a focused input is rendered below 16 CSS pixels. */
+  [data-testid="stMainBlockContainer"] :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),textarea) {
+    font-size: 16px !important;
+  }
+  [data-testid="stSelectbox"] [role="combobox"] { min-height: 44px; }
+  [data-testid="stTabs"] [role="tablist"] { overflow-x: auto; }
+  [data-testid="stTabs"] [role="tab"] { flex-shrink: 0; min-height: 44px; }
+}

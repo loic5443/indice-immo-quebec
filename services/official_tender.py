@@ -17,6 +17,7 @@ def workflow_info():
         ],
         "official_sources": [{"label": "Gouvernement du Québec : répondre à un appel d’offres", "url": GUIDE}],
         "context_fields": [
+            {"key": "subject", "label": "Objet précis et domaine du contrat", "help": "Reprenez le titre ou le besoin de l’avis réel. Exemple fictif : entretien des systèmes de protection incendie, bâtiments municipaux. Ce contexte organise le dossier, il ne crée pas de critères."},
             {"key": "issuer", "label": "Organisme qui publie l’appel d’offres", "help": "Nom figurant sur l'avis actuel."},
             {"key": "notice_id", "label": "Référence de l'appel d'offres", "help": "Identifiant réel de l’avis; pas de renseignements personnels."},
             {"key": "notice_url", "label": "Lien officiel de l’avis", "help": "Adresse HTTPS exacte vérifiée par vous. Cenlio ne l'ouvre pas automatiquement."},
@@ -47,6 +48,9 @@ def validate_context(context, *, as_of=None):
         key = row["key"]
         if not isinstance(context.get(key), str) or not context[key].strip():
             result.append("Contexte manquant : " + row["label"] + ".")
+    subject = context.get("subject")
+    if isinstance(subject, str) and subject.strip() and not 3 <= len(subject.strip()) <= 500:
+        result.append("Indiquez l’objet précis et le domaine du contrat selon l’avis.")
     url = context.get("notice_url", "")
     if url:
         try:

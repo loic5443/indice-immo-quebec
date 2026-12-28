@@ -1,5 +1,6 @@
 """Private session-only user journey for official-document preparation."""
 from datetime import datetime
+from dataclasses import dataclass
 from hashlib import sha256
 from importlib import import_module
 from zoneinfo import ZoneInfo
@@ -10,7 +11,7 @@ from components.tool_access import open_account
 from services.official_requirements_reader import read_source_hints
 from services.official_dossiers import (
     ALLOWED_TYPES, MAX_FILE_BYTES, MAX_FILES, MAX_REQUIREMENTS, MAX_TOTAL_BYTES,
-    Evidence, Requirement, evaluate, export_package, review_token,
+    Evidence, Requirement, evaluate, export_package, review_token, file_size_limit,
 )
 
 WORKFLOWS = {
@@ -19,6 +20,61 @@ WORKFLOWS = {
     "Municipal — démarches de rénovation au Québec": "official_municipal",
 }
 PREFIX = "official_dossier_"
+
+
+_CONFIRM_FIELDS = {"verified_request", "reference_checked", "scope_confirmed", "form_reviewed",
+                   "extra_confirmed", "signature_needed", "mandate_needed", "resolution_needed",
+                   "roof_quote_needed", "traffic_plan_needed", "road_schedule_needed"}
+_OPTIONS = {"authority": ["ARC", "Revenu Québec"], "procedure": ["examen de déclaration", "demande de pièces"],
+            "channel": ["portail", "courrier", "télécopieur"], "form_mode": ["en ligne", "papier"]}
+_CONTEXT_SECTIONS = {
+    "official_tender": [("Le contrat", {"subject", "issuer", "notice_id", "notice_url"}), ("Date et modalités de remise", {"deadline_date", "deadline_time", "submission_method", "addenda_status"})],
+    "official_fiscal": [("La demande reçue", {"authority", "procedure", "request_subject", "letter_date"}), ("Période et réponse", {"period_start", "period_end", "deadline", "channel"}), ("Vérifications avant de poursuivre", {"verified_request", "reference_checked"})],
+    "official_municipal": [("Votre projet", {"work_type", "project_purpose", "property_ref"}), ("Autorité et formulaire", {"authority_name", "authority_url", "form_mode", "form_url", "form_reference"}), ("Vérifications de la démarche", {"review_date", "scope_confirmed", "form_reviewed", "extra_confirmed", "case_requirement_count", "signature_needed"})],
+}
+
+
+def _context_input(field, prefix):
+    key = field["key"]
+    widget = prefix + "context_" + key
+    if key in _CONFIRM_FIELDS or key in _OPTIONS:
+        choices = ["", *(_OPTIONS.get(key) or ["oui", "non"])]
+        return st.selectbox(field["label"], choices, format_func=lambda v: v or "Sélectionnez une réponse", help=field.get("help"), key=widget)
+    return st.text_input(field["label"], help=field.get("help"), max_chars=500, key=widget).strip()
+
+
+def _context_fields(info, slug, prefix, context):
+    remaining = {f["key"]: f for f in info["context_fields"] if f["key"] not in {"municipality", "municipal_code"}}
+    for label, keys in _CONTEXT_SECTIONS[slug]:
+        fields = [f for key, f in remaining.items() if key in keys]
+        if fields:
+            st.markdown("##### " + label)
+            for field in fields:
+                context[field["key"]] = _context_input(field, prefix)
+                remaining.pop(field["key"])
+    if remaining:
+        st.markdown("##### Conditions particulières du formulaire sélectionné")
+        for field in remaining.values():
+            context[field["key"]] = _context_input(field, prefix)
+
+
+def _prefill_municipal_authority(prefix, record):
+    """Suggest the directory identity only; never certify the actual authority."""
+    st.session_state[prefix + "context_authority_name"] = record["designation"] + " — " + record["name"]
+    st.session_state[prefix + "context_authority_url"] = record.get("website_url") or record["directory_url"]
+    # A new suggestion is not confirmation of the authority or form.
+    for key in ("scope_confirmed", "form_reviewed", "extra_confirmed"):
+        st.session_state[prefix + "context_" + key] = ""
+
+
+def _context_summary(context):
+    slug = context.get("workflow")
+    keys = {
+        "official_tender": ("subject", "issuer", "notice_id"),
+        "official_fiscal": ("request_subject", "authority", "procedure"),
+        "official_municipal": ("project_purpose", "municipality", "municipal_code", "work_type"),
+    }.get(slug, ())
+    return " · ".join(context[k] for k in keys if context.get(k))
 
 
 def _clear():
@@ -61,8 +117,8 @@ def _remove(custom_key, key):
 
 def _read_uploads(source_uploads, evidence_uploads):
     all_uploads = [*source_uploads, *evidence_uploads]
-    if len(all_uploads) > MAX_FILES or any(f.size > MAX_FILE_BYTES or f.size < 1 for f in all_uploads):
-        return {}, [], [], ["Limites : 20 fichiers et 8 Mio chacun au maximum (aucun fichier vide)."]
+    if len(all_uploads) > MAX_FILES or any(f.size > file_size_limit(f.name) or f.size < 1 for f in all_uploads):
+        return {}, [], [], ["Limites : 20 fichiers, 16 Mio par PDF et 8 Mio par autre fichier au maximum (aucun fichier vide)."]
     if sum(f.size for f in all_uploads) > MAX_TOTAL_BYTES:
         return {}, [], [], ["Limite totale de 30 Mio dépassée."]
     names = [f.name for f in all_uploads]
@@ -72,11 +128,78 @@ def _read_uploads(source_uploads, evidence_uploads):
     return files, [f.name for f in source_uploads], [f.name for f in evidence_uploads], []
 
 
+@dataclass(frozen=True)
+class _SessionUpload:
+    name: str
+    data: bytes
+
+    @property
+    def size(self):
+        return len(self.data)
+
+    def getvalue(self):
+        return self.data
+
+
+def _append_upload(entries, role, upload):
+    """Copy only a single budget-checked file into this private session."""
+    if role not in {"source", "response"} or upload is None:
+        return entries, "Sélectionnez un fichier et sa catégorie."
+    if len(entries) >= MAX_FILES:
+        return entries, "Limite de 20 fichiers atteinte."
+    if any(item.name.casefold() == upload.name.casefold() for _, item in entries):
+        return entries, "Ce nom est déjà utilisé; retirez d’abord l’ancien fichier."
+    remaining = MAX_TOTAL_BYTES - sum(item.size for _, item in entries)
+    if not 1 <= upload.size <= min(remaining, file_size_limit(upload.name)):
+        return entries, "Ce fichier dépasse le budget restant ou la limite de son format."
+    data = bytes(upload.getvalue())
+    if len(data) != upload.size:
+        return entries, "Taille du fichier incohérente; choisissez-le de nouveau."
+    return [*entries, (role, _SessionUpload(upload.name, data))], ""
+
+
+def _remove_upload(store, index):
+    entries = list(st.session_state.get(store, []))
+    if 0 <= index < len(entries):
+        entries.pop(index)
+        st.session_state[store] = entries
+
+
+def _file_collection(prefix):
+    store = prefix + "stored_uploads"
+    seq = prefix + "upload_sequence"
+    entries = list(st.session_state.get(store, []))
+    total = sum(item.size for _, item in entries)
+    remaining = max(0, MAX_TOTAL_BYTES - total)
+    st.caption(f"{len(entries)}/{MAX_FILES} fichier(s) ajouté(s) · {total / 1048576:.2f} Mio utilisés · {remaining / 1048576:.2f} Mio restants.")
+    for index, (role, item) in enumerate(entries):
+        st.text(f"{'Source officielle' if role == 'source' else 'Pièce de réponse'} : {item.name} — {item.size / 1048576:.2f} Mio")
+        st.button("Retirer ce fichier", key=store + "_remove_" + str(index), on_click=_remove_upload, args=(store, index), width="stretch")
+    if remaining and len(entries) < MAX_FILES:
+        role = st.radio("Catégorie du fichier à ajouter", ["source", "response"], format_func=lambda v: "Source officielle / addenda" if v=="source" else "Pièce originale de réponse", key=prefix+"upload_role", horizontal=True)
+        # One selected upload at a time, near-exact rounded-up browser limit;
+        # the byte-exact app check still rejects beyond the remaining budget.
+        upload = st.file_uploader("Choisir un fichier", type=list(ALLOWED_TYPES), accept_multiple_files=False,
+                                  max_upload_size=min(MAX_FILE_BYTES // 1048576, max(1, (remaining + 1048575) // 1048576)),
+                                  key=prefix+"upload_one_"+str(st.session_state.get(seq,0)))
+        if st.button("Ajouter ce fichier au dossier", key=prefix+"upload_commit", disabled=upload is None, width="stretch"):
+            updated, error = _append_upload(entries, role, upload)
+            if error:
+                st.error(error)
+            else:
+                st.session_state[store] = updated
+                st.session_state[seq] = st.session_state.get(seq,0)+1
+                st.rerun()
+    else:
+        st.info("Budget du dossier atteint. Retirez un fichier avant d’en ajouter un autre.")
+    return [item for role,item in entries if role=="source"], [item for role,item in entries if role=="response"]
+
+
 def _required_templates(module, context):
     return {row["key"]: row for row in module.starter_requirements(context) if row.get("required_in_scope") is True}
 
 
-def _render_requirement(row, is_locked, key, prefix, source_names, response_names, files, custom_key):
+def _render_requirement(row, is_locked, key, prefix, source_names, response_names, files, custom_key, context_fingerprint):
     widget = prefix + key + "_"
     st.markdown("#### Exigence obligatoire du parcours" if is_locked else "#### Exigence de votre document officiel")
     if is_locked:
@@ -121,7 +244,7 @@ def _render_requirement(row, is_locked, key, prefix, source_names, response_name
     # A fresh checkbox is needed when the selected file bytes, citation, value,
     # signature declaration or expiry changes, not just when its filename changes.
     fingerprint = sha256(repr((req, value, file_name, sha256(files.get(file_name, b"")).hexdigest(),
-                              sha256(files.get(source, b"")).hexdigest(), signed, expires)).encode()).hexdigest()
+                              sha256(files.get(source, b"")).hexdigest(), signed, expires, context_fingerprint)).encode()).hexdigest()
     reviewed = st.checkbox("J’ai comparé la réponse avec la source officielle (lisible, exacte, complète)", key=widget + "review_" + fingerprint)
     if not is_locked:
         st.button("Retirer cette exigence ajoutée", key=widget + "delete", on_click=_remove, args=(custom_key, key), width="stretch")
@@ -160,7 +283,7 @@ def show_official_dossiers():
             previous_context.update(municipality=selected_record[0], municipal_code=selected_code)
         info = module.workflow_info(context=previous_context)
     st.subheader(info["title"])
-    with st.expander("Étapes et sources officielles", expanded=True):
+    with st.expander("Aide et sources officielles (à consulter)", expanded=False):
         for line in info["guidance"]:
             st.write(line)
         for row in info["official_sources"]:
@@ -175,7 +298,8 @@ def show_official_dossiers():
     st.caption("Les vérifications portent sur le nom, le format, la structure limitée, la présence et vos confirmations. Cenlio ne certifie ni authenticité, ni signature, ni absence de malware, ni admissibilité. Ne chargez que des originaux fiables et autorisés.")
     if not st.checkbox("Je comprends le traitement en session et j’ai le droit de traiter ces documents.", key=prefix + "consent"):
         return
-    st.subheader("1. Votre démarche exacte")
+    st.caption("1. Décrire la demande → 2. Joindre les sources et pièces → 3. Construire les exigences → 4. Vérifier et télécharger.")
+    st.subheader("1. Décrire votre démarche")
     context = {"workflow": WORKFLOWS[selected]}
     if municipal:
         codes = sorted(directory, key=lambda c: (directory[c][0].casefold(), c))
@@ -185,23 +309,37 @@ def show_official_dossiers():
         context.update(municipality=directory[code][0] if code in directory else "", municipal_code=code)
         if code in directory:
             st.caption("Sélection issue du répertoire gouvernemental. Vérifiez le site et l’autorité compétente.")
-    for field in info["context_fields"]:
-        if municipal and field["key"] in {"municipality","municipal_code"}:
-            continue
-        context[field["key"]] = st.text_input(field["label"], help=field.get("help", ""), max_chars=500, key=prefix + "context_" + field["key"]).strip()
+            record = module.municipality_info(context)
+            if record:
+                st.link_button("Ouvrir le répertoire gouvernemental", record["directory_url"], width="stretch")
+                if record.get("website_url"):
+                    st.link_button("Ouvrir le site indiqué au répertoire (à vérifier)", record["website_url"], width="stretch")
+                st.button("Préremplir le nom et la fiche du territoire à vérifier", key=prefix+"prefill_authority", on_click=_prefill_municipal_authority, args=(prefix,record), width="stretch")
+                st.caption("Cette aide reprend seulement le répertoire; la municipalité, la MRC ou une autre autorité peut être responsable des permis. Corrigez les champs selon le projet réel.")
+    _context_fields(info, WORKFLOWS[selected], prefix, context)
     as_of = datetime.now(ZoneInfo("America/Toronto")).date()
     context_blockers = list(module.validate_context(context, as_of=as_of))
-    for message in context_blockers:
-        st.warning(message)
+    if context_blockers:
+        with st.expander(f"Contexte à compléter ({len(context_blockers)} point(s))", expanded=False):
+            for message in context_blockers:
+                st.text(message)
+    else:
+        st.success("Contexte renseigné et contrôles de base satisfaits. Les exigences officielles restent à vérifier.")
     st.subheader("2. Documents officiels et pièces de réponse")
     st.caption("Les instructions de l’organisme (et leurs addendas) sont les références privées. Les pièces de réponse doivent être des fichiers différents, complétés et signés lorsque requis.")
-    st.caption("Formats pris en charge : PDF, PNG, JPEG, DOCX, XLSX, TXT et CSV UTF-8. Max. 20 fichiers, 8 Mio chacun, 30 Mio au total. Aucun fichier chiffré, archive arbitraire, ou format à contenu actif apparent.")
-    sources = st.file_uploader("Documents officiels actuels et addendas", type=list(ALLOWED_TYPES), accept_multiple_files=True, max_upload_size=8, key=prefix + "source_upload")
-    responses = st.file_uploader("Pièces originales destinées à votre réponse", type=list(ALLOWED_TYPES), accept_multiple_files=True, max_upload_size=8, key=prefix + "evidence_upload")
-    files, source_names, response_names, file_blockers = _read_uploads(sources or [], responses or [])
+    st.caption("Formats pris en charge : PDF, PNG, JPEG, DOCX, XLSX, TXT et CSV UTF-8. Max. 20 fichiers, 16 Mio par PDF (200 pages au plus), 8 Mio par autre fichier, 30 Mio au total. Aucun fichier chiffré, archive arbitraire, ou format à contenu actif apparent.")
+    st.caption("Les PDF volumineux restent intacts. La lecture facultative des pistes est limitée à 25 pages par PDF; au-delà, consultez l’original et saisissez vous-même toutes les exigences. Si un PDF dépasse les limites ou est trop complexe, demandez à l’organisme une version plus légère ou des parties officielles distinctes; n’altérez pas un original signé.")
+    st.caption("Un formulaire PDF contenant du JavaScript ou un autre contenu actif peut être refusé même s’il est officiel. Si l’autorité l’autorise, utilisez une copie PDF statique uniquement comme référence. Pour le formulaire original exigé ou signé, traitez-le directement avec l’autorité sans le modifier; Cenlio ne peut pas produire une archive complète si une pièce obligatoire est refusée.")
+    st.caption("Ajoutez chaque fichier séparément pour garder le dossier sous le budget mémoire. Choisissez sa catégorie, sélectionnez le fichier puis cliquez sur Ajouter.")
+    sources, responses = _file_collection(prefix)
+    files, source_names, response_names, file_blockers = _read_uploads(sources, responses)
     for message in file_blockers:
         st.error(message)
     st.subheader("3. Toutes les exigences réellement applicables")
+    summary = _context_summary(context)
+    if summary:
+        st.text("Dossier en préparation : " + summary)
+    st.caption(f"{len(source_names)} source(s) officielle(s) jointe(s) · {len(response_names)} pièce(s) de réponse jointe(s).")
     st.caption("Recopiez chaque exigence du dossier officiel et associez-la à une page ou section exacte du fichier de référence. Les exemples généraux ne prouvent pas qu’une pièce est obligatoire.")
     starters = module.starter_requirements(context)
     suggestions = [r for r in starters if not r.get("required_in_scope")]
@@ -236,6 +374,8 @@ def show_official_dossiers():
                 st.text(hint["excerpt"])
                 if hint["truncated"]:
                     st.caption("Extrait tronqué : relisez le passage complet.")
+                if hint.get("cleaned"):
+                    st.caption("Caractères non imprimables retirés pour l’affichage : comparez le passage exact avec la source.")
                 st.caption("Piste non vérifiée. Modifiez le libellé, le type et le caractère obligatoire selon le document réel.")
                 st.button("Ajouter comme exigence à relire", key=prefix + "hint_add_" + hint["id"], on_click=_accept_hint, args=(custom_key, prefix, hint), disabled=len(st.session_state.get(custom_key, [])) + len(locked) >= MAX_REQUIREMENTS, width="stretch")
                 st.button("Écarter cette piste", key=prefix + "hint_dismiss_" + hint["id"], on_click=_dismiss_hint, args=(dismiss_key, hint["id"]), width="stretch")
@@ -244,11 +384,16 @@ def show_official_dossiers():
     if len(keys) + len(locked) > MAX_REQUIREMENTS:
         file_blockers.append("Trop d’exigences : maximum 30 par dossier.")
     st.button("Ajouter une exigence réelle du dossier", on_click=_add, args=(custom_key,), key=prefix + "add", disabled=len(keys) + len(locked) >= MAX_REQUIREMENTS, width="stretch")
+    context_fingerprint = sha256(repr(sorted(context.items())).encode()).hexdigest()
+    prev_context_key = prefix + "review_context"
+    if st.session_state.get(prev_context_key) not in (None, context_fingerprint) and (keys or locked):
+        st.info("Le contexte a changé. Relisez chaque exigence et ses pièces pour ce dossier; les anciennes confirmations ne sont plus valables.")
+    st.session_state[prev_context_key] = context_fingerprint
     requirements, evidence = [], []
     rows = [(key, row, True) for key, row in locked.items()] + [(key, {}, False) for key in keys]
     for key, row, fixed in rows[:MAX_REQUIREMENTS]:
         with st.expander(row.get("label", "Exigence ajoutée " + key.split("_")[-1]), expanded=True):
-            req, item = _render_requirement(row, fixed, key, prefix, source_names, response_names, files, custom_key)
+            req, item = _render_requirement(row, fixed, key, prefix, source_names, response_names, files, custom_key, context_fingerprint)
             requirements.append(req)
             evidence.append(item)
     st.subheader("4. Contrôle final")
@@ -262,6 +407,8 @@ def show_official_dossiers():
     check_new = retry or st.session_state.get(validation_attempt_key) != files_digest
     st.session_state[validation_attempt_key] = files_digest
     result = evaluate(requirements, evidence, files, token if current else None, as_of, source_names=source_names, context=context, context_blockers=all_blockers, validation_cache=validation_cache, check_new_files=check_new)
+    verified_count = sum(item.status == "verifie" for item in result.items)
+    st.caption(f"{verified_count}/{len(result.items)} exigence(s) vérifiée(s) · {len(result.blockers)} point(s) bloquant(s).")
     for item in result.items:
         st.text(f"{item.label or 'Exigence sans libellé'} : {item.status} — {item.message}")
     if result.ready:

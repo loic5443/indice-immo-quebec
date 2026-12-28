@@ -3,7 +3,7 @@ import csv
 from copy import deepcopy
 from html import escape
 from io import BytesIO, StringIO
-from services.dossier_ai import PROFILES, DossierAIError, normalized, meaningful
+from services.dossier_ai import PROFILES, DossierAIError, normalized, meaningful, CONTEXT_FIELDS, working_context
 
 
 def groups(result):
@@ -34,6 +34,8 @@ def review_documents(result, selections, corrections=None):
             index=choices.get(field)
             # Taxes can include two distinct lines; retain explicitly selected rows.
             chosen=index if isinstance(index,list) else ([] if index is None else [index])
+            if field!='taxes' and len(chosen)>1:
+                raise DossierAIError('Retenez une seule valeur pour ce champ.')
             for i in chosen:
                 if type(i) is not int or i not in indices or result['candidates'][i]['field']!=field:
                     raise DossierAIError('Une valeur ne correspond pas au document sélectionné.')
@@ -58,6 +60,33 @@ def expense_rows(result):
             values=list(dict.fromkeys(c['value'] for c in items if c['document']==document and c['field']==field and meaningful(c['value'])))
             row[label]=' / '.join(values)
         rows.append(row)
+    return rows
+
+
+
+def review_checklist(result):
+    """Per-document status for invoices; merged status for project/fournisseur.
+
+    Missing information is not a claim of an incomplete official application.
+    Multiple charges and work items are valid; only single-valued fields can
+    have a choice conflict. Never let an unselected alternative count as data.
+    """
+    fields=PROFILES[result['profile']]['fields']
+    reviewed=result.get('reviewed',False)
+    selected=result.get('selected',[]) if reviewed else result['candidates']
+    expenses=result['profile']=='expenses'
+    multiple={'taxes'} if expenses else {'materials','exclusions','work_description'} if result['profile']=='renovation' else set()
+    rows=[]
+    for document in groups(result) if expenses else [None]:
+        def values(items,field):
+            return {normalized(c['value']) for c in items if c['field']==field and (not expenses or c['document']==document) and meaningful(c['value'])}
+        missing=[]; conflicts=[]
+        for field,label in fields.items():
+            chosen=values(selected,field)
+            if not chosen:missing.append(label)
+            if field not in multiple and (len(chosen)>1 or (reviewed and not chosen and len(values(result['candidates'],field))>1)):
+                conflicts.append(label)
+        rows.append({'document':document,'missing':missing,'conflicts':conflicts})
     return rows
 
 
@@ -93,17 +122,20 @@ def build_pdf(result):
     items=result.get('selected',[]) if result.get('reviewed') else result['candidates']
     indexed=[(f'S{i+1:02}',c) for i,c in enumerate(items)]
     fields=profile['fields']
-    missing=[label for key,label in fields.items() if not any(c['field']==key for c in items)]
     story=[p('CENLIO', 'Title'),p(profile['title'],'Heading1'),
            p(result.get('label','Dossier de travail')),
            p('Sélection vérifiée par l’utilisateur, sans validation indépendante par Cenlio.' if result.get('reviewed') else 'BROUILLON IA NON VÉRIFIÉ - à vérifier avant utilisation.'),
            p('Document préparatoire. Aucun formulaire officiel, permis, admissibilité ou conformité n’est confirmé.'),Spacer(1,12)]
-    pending=len(missing)
+    context=working_context(result.get('context'))
+    if context:
+        story.append(p('Contexte déclaré par l’utilisateur (non extrait des documents)', 'Heading2'))
+        for key,(label,_) in CONTEXT_FIELDS.items():
+            if key in context:story.append(p(label+' : '+context[key]))
+        story.append(Spacer(1,8))
+    checklist=review_checklist(result)
+    pending=sum(len(row['missing']) for row in checklist)
+    conflicts=sum(len(row['conflicts']) for row in checklist)
     multi={'materials','work_description','exclusions'} if result['profile']=='renovation' else set()
-    conflicts=sum(key not in multi and not (result.get('reviewed') and any(c['field']==key for c in items)) for key in result.get('conflicts',[]))
-    if wide:
-        pending=sum(not any(c['field']==field and c['document']==name for c in items) for name in groups(result) for field in fields)
-        conflicts=sum(len({normalized(c['value']) for c in items if c['field']==field and c['document']==name})>1 for name in groups(result) for field in fields if field!='taxes')
     stats=[['DOCUMENTS','CHAMPS À COMPLÉTER','VALEURS À DÉPARTAGER'],[str(len(groups(result))),str(pending),str(conflicts)]]
     table=Table([[p(v) for v in row] for row in stats],colWidths=[width/3]*3)
     table.setStyle(TableStyle([('BACKGROUND',(0,0),(-1,-1),colors.HexColor('#eef7f5')),('BOX',(0,0),(-1,-1),.5,colors.HexColor('#bad4cd')),('VALIGN',(0,0),(-1,-1),'TOP'),('TOPPADDING',(0,0),(-1,-1),9),('BOTTOMPADDING',(0,0),(-1,-1),9)]))
@@ -112,12 +144,17 @@ def build_pdf(result):
         story.append(p('Un justificatif par ligne','Heading2'))
         keys=['Document','Fournisseur','Numéro de facture','Date du justificatif','Sous-total indiqué','Taxes indiquées','Total et devise indiqués']
         rows=[[p(k) for k in keys]]
-        rows += [[p(row.get(k) or 'À compléter') for k in keys] for row in expense_rows(result)]
+        def referenced(row,key):
+            if key=='Document':return row['Document']
+            field=next((f for f,label in fields.items() if label==key),None)
+            matches=[ref for ref,c in indexed if c['field']==field and c['document']==row['Document'] and meaningful(c['value'])]
+            return (row.get(key) or 'À compléter')+(' ['+', '.join(matches)+']' if matches else '')
+        rows += [[p(referenced(row,k)) for k in keys] for row in expense_rows(result)]
         table=Table(rows,colWidths=[width*v for v in (.15,.20,.12,.10,.13,.17,.13)],repeatRows=1,hAlign='LEFT')
         table.setStyle(TableStyle([('BACKGROUND',(0,0),(-1,0),colors.HexColor('#e0eeeb')),('GRID',(0,0),(-1,-1),.4,colors.HexColor('#bad4cd')),('VALIGN',(0,0),(-1,-1),'TOP'),('TOPPADDING',(0,0),(-1,-1),7),('BOTTOMPADDING',(0,0),(-1,-1),7)]))
         story += [table,Spacer(1,10),p('Les montants sont ceux des pièces fournies. Ils ne sont pas additionnés ni déclarés fiscalement admissibles. Des lignes différentes dans un même fichier restent à départager.' )]
         for row in expense_rows(result):
-            story.append(p(row['Document']+' - '+(row.get('Description') or 'Description à compléter')+' - Projet : '+(row.get('Projet ou référence') or 'à compléter')))
+            story.append(p(row['Document']+' - '+referenced(row,'Description')+' - Projet : '+referenced(row,'Projet ou référence')))
     else:
         sections=(('Projet et travaux',['municipality','project_address','client_reference','work_description','materials']),('Entreprise et proposition',['contractor','contractor_license','quote_reference','quoted_cost','payment_terms','exclusions']),('Calendrier',['planned_date','duration','valid_until'])) if result['profile']=='renovation' else (('Fiche fournisseur',list(fields)),)
         for title,keys in sections:
@@ -133,7 +170,12 @@ def build_pdf(result):
                 if key not in multi and len({normalized(v) for v in values})>1:content.append(p('Plusieurs valeurs : confirmer celle à retenir.'))
                 story.append(KeepTogether(content))
     story.append(p('À compléter et à confirmer','Heading2'))
-    if missing:story.append(p('Renseignements à compléter : '+', '.join(missing)+'.'))
+    story.append(p('Ces repères vous aident à compléter le dossier de travail; certaines informations peuvent être non applicables. Aucun critère officiel n’est évalué.'))
+    for row in checklist:
+        if row['document'] is not None:story.append(p(row['document'],'Heading3'))
+        if row['missing']:story.append(p('Renseignements à compléter ou confirmer : '+', '.join(row['missing'])+'.'))
+        if row['conflicts']:story.append(p('Valeurs à départager : '+', '.join(row['conflicts'])+'.'))
+        if not row['missing'] and not row['conflicts']:story.append(p('Aucun champ non renseigné ni choix concurrent détecté pour ce type de dossier. Vérifiez toujours les pièces.'))
     if any(c.get('found_by')=='original_offer' for c in result['candidates']):
         story.append(p('Un avenant sans acceptation établie figure au dossier. Vérifiez la version applicable avant tout engagement.'))
         for key in ('quoted_cost','planned_date'):
@@ -144,7 +186,7 @@ def build_pdf(result):
     for ref,c in indexed:
         content=[p(ref+' - '+fields[c['field']],'Heading3')]
         if c.get('origin')=='manual':
-            content += [p(c['value']),p('Saisie manuelle par l’utilisateur - aucune source documentaire attribuée.')]
+            content += [p(c['value']),p('Saisie manuelle par l’utilisateur - aucune source documentaire attribuée.'+(' Pièce associée : '+c['document'] if wide and c.get('document') else ''))]
         else:
             content += [p('Source : '+c['document']+', '+c['location']+(' - lecture d’image' if c.get('ocr') else '')),p('Extrait : '+c['quote'])]
             if c.get('found_by')=='text_check':content.append(p('Courriel repéré dans le texte : son rôle reste à confirmer.'))

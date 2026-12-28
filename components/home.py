@@ -25,6 +25,7 @@ def show_home():
     left.button('Préparer mon dossier',type='primary',on_click=go_to,args=('Dossiers IA',),key='home_document_ai',width='stretch')
     right.button('Voir un dossier exemple',on_click=_example,key='home_pro_demo',width='stretch')
     st.caption('Exemples sans inscription. Premier brouillon IA réussi gratuit par compte, puis 199 CAD/mois ou 1 999 CAD/an, taxes en sus. Limite de 3 tentatives par compte et 30 pour tout le site par jour UTC, dont 10 réservées aux abonnés.')
+    st.button('Voir les offres et abonnements', on_click=go_to, args=('Premium',), key='home_offers', width='stretch')
     st.markdown('<div class="cenlio-steps"><span><b>1</b> Déposez vos fichiers</span><span><b>2</b> Vérifiez les propositions</span><span><b>3</b> Gardez votre dossier</span></div>',unsafe_allow_html=True)
     st.subheader('Les 3 types de dossiers IA disponibles')
     for col,title,text,tag in zip(st.columns(3),
@@ -38,7 +39,7 @@ def show_home():
                 st.caption(tag);st.subheader(title);st.write(text)
     st.caption('Trois parcours actuellement disponibles, pour préparer un dossier de travail à vérifier. Un document mal adapté peut donner un résultat incomplet; sans renseignement vérifiable, aucun dossier n’est produit.')
     st.subheader("Préparer une démarche officielle")
-    st.write("Un parcours documentaire distinct, sans envoi à l’IA : préparer une soumission à un appel d’offres public, répondre à certaines demandes de justificatifs fiscaux ou constituer un dossier de rénovation au Québec à partir des exigences municipales actuelles. Vous fournissez les exigences actuelles, vérifiez chacune des pièces et téléchargez une archive privée si les contrôles sont satisfaits.")
+    st.write("Un parcours documentaire distinct, sans abonnement ni envoi à l’IA : préparer une soumission à un appel d’offres public, répondre à certaines demandes de justificatifs fiscaux ou constituer un dossier de rénovation au Québec à partir des exigences municipales actuelles. Vous fournissez les exigences actuelles, vérifiez chacune des pièces et téléchargez une archive privée si les contrôles sont satisfaits.")
     st.markdown("**Appels d’offres publics du Québec** · **Justificatifs fiscaux (ARC ou Revenu Québec)** · **Permis de rénovation municipal partout au Québec**.")
     st.button("Préparer ma démarche officielle", on_click=go_to, args=("Démarches officielles",), key="home_official_dossier", width="stretch")
     st.caption("Les exigences réelles de l’autorité font foi; Cenlio ne signe, ne dépose et ne garantit aucune acceptation.")

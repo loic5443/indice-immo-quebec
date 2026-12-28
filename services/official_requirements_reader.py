@@ -8,7 +8,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from unicodedata import normalize, combining
+from unicodedata import normalize, combining, category
 
 from services.official_dossiers import valid_file
 from services.document_import import LOCK
@@ -34,7 +34,12 @@ def hints_from_blocks(name, blocks):
         if not location:
             continue
         for n, original in enumerate(str(b.get("text", "")).splitlines(), 1):
-            excerpt = original.strip()
+            raw_excerpt = original.strip()
+            # Some PDF text layers emit nonprinting control characters for
+            # bullets. Remove only these from the display suggestion, retain
+            # the exact page/line and mark the change for manual comparison.
+            excerpt = "".join(c for c in raw_excerpt if not category(c).startswith("C")).strip()
+            cleaned = excerpt != raw_excerpt
             if not excerpt or not _CUE.search(_fold(excerpt)):
                 continue
             # Long lines may be partial and must not be described as a complete obligation.
@@ -43,7 +48,7 @@ def hints_from_blocks(name, blocks):
             ref = location + (f", ligne de texte extrait {n}" if location.startswith("p.") else "")
             identifier = sha256((name + "\0" + ref + "\0" + excerpt).encode()).hexdigest()[:20]
             out.append({"id": identifier, "source": name, "locator": ref, "excerpt": excerpt,
-                        "truncated": clipped, "kind_hint": "file" if _FILE.search(_fold(excerpt)) else "value"})
+                        "truncated": clipped, "cleaned": cleaned, "kind_hint": "file" if _FILE.search(_fold(excerpt)) else "value"})
             if len(out) >= MAX_HINTS:
                 return out
     return out

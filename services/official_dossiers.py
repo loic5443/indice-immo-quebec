@@ -20,7 +20,8 @@ from zipfile import BadZipFile, ZIP_DEFLATED, ZipFile
 from xml.etree import ElementTree
 
 MAX_FILES = 20
-MAX_FILE_BYTES = 8 * 1024 * 1024
+MAX_FILE_BYTES = 16 * 1024 * 1024  # PDF only
+MAX_OTHER_FILE_BYTES = 8 * 1024 * 1024
 MAX_TOTAL_BYTES = 30 * 1024 * 1024
 MAX_REQUIREMENTS = 30
 ALLOWED_TYPES = ("pdf", "png", "jpg", "jpeg", "docx", "xlsx", "txt", "csv")
@@ -76,6 +77,11 @@ class CheckResult:
 def _date(value):
     # date not datetime; callers use the actual local calendar day.
     return type(value) is date
+
+
+def file_size_limit(name):
+    """Larger originals only for PDF; other types retain the existing cap."""
+    return MAX_FILE_BYTES if isinstance(name, str) and name.lower().endswith(".pdf") else MAX_OTHER_FILE_BYTES
 
 
 def _safe_name(name):
@@ -181,7 +187,7 @@ def _valid_image(data, ext):
 
 def _validate_file_content(name, data):
     """Run contents checks only inside the isolated validation worker."""
-    if not _safe_name(name) or not isinstance(data, bytes) or not 1 <= len(data) <= MAX_FILE_BYTES:
+    if not _safe_name(name) or not isinstance(data, bytes) or not 1 <= len(data) <= file_size_limit(name):
         return False
     ext = name.rsplit(".", 1)[1].lower()
     if ext == "pdf":
@@ -233,7 +239,7 @@ def validate_files(files, cache=None, *, lock_held=False, check_new=True):
     prior = {} if cache is None else dict(cache)
     now, pending, result = {}, [], {}
     for name, data in files.items():
-        if not _safe_name(name) or not isinstance(data, bytes) or not 1 <= len(data) <= MAX_FILE_BYTES:
+        if not _safe_name(name) or not isinstance(data, bytes) or not 1 <= len(data) <= file_size_limit(name):
             result[name] = False
             continue
         key = (name, sha256(data).hexdigest())
@@ -463,6 +469,17 @@ def export_package(requirements, evidence, files, current_verified, as_of, *, so
               "Ne transmettez pas ce ZIP entier, ni ce dossier interne, sauf instruction officielle explicite.",
               "Les documents de référence officiels ne sont pas inclus; conservez vos originaux.",
               "", "LISTE DE CONTRÔLE"]
+    # A short human-readable context summary makes the control report useful
+    # without opening the JSON. Exact values remain bound by the review digest.
+    summary_fields = {
+        "official_tender": (("subject", "Objet et domaine"), ("issuer", "Organisme"), ("notice_id", "Référence de l’avis"), ("deadline_date", "Date limite"), ("deadline_time", "Heure limite (Québec)"), ("submission_method", "Canal de dépôt")),
+        "official_fiscal": (("request_subject", "Nature de la demande"), ("authority", "Autorité"), ("procedure", "Procédure"), ("period_start", "Début de période"), ("period_end", "Fin de période"), ("deadline", "Échéance"), ("channel", "Mode de réponse")),
+        "official_municipal": (("project_purpose", "Raison des travaux"), ("municipality", "Municipalité"), ("municipal_code", "Code municipal"), ("work_type", "Type de travaux et permis"), ("authority_name", "Autorité compétente"), ("form_reference", "Formulaire officiel")),
+    }.get((context or {}).get("workflow"), ())
+    if summary_fields:
+        report[-1:] = ["CONTEXTE DU DOSSIER — déclaré et revérifié par vous"] + [
+            f"{label}: {context[key]}" for key, label in summary_fields if context.get(key)
+        ] + ["", "LISTE DE CONTRÔLE"]
     report += [f"{i.label} — {i.status}: {i.message}" for i in result.items]
     report += ["", "RÉFÉRENCES OFFICIELLES (nom + section)"] + [f"{r.label}: {r.source_ref}" for r in requirements]
     verified = {e.requirement_key: e for e in evidence}

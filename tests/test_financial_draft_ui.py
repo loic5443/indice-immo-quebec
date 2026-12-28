@@ -9,6 +9,7 @@ from unittest.mock import patch
 from streamlit.testing.v1 import AppTest
 
 import components.property_analysis as property_analysis
+import components.tool_access as tool_page
 from data.database import authenticate_user, create_user, initialize_database
 from services.analysis_workflow import load_draft, save_draft
 
@@ -29,6 +30,9 @@ class FinancialDraftUiTests(unittest.TestCase):
             active_patch = patch.object(property_analysis, name, value)
             active_patch.start()
             self.addCleanup(active_patch.stop)
+            gate_patch = patch.object(tool_page, name, value)
+            gate_patch.start()
+            self.addCleanup(gate_patch.stop)
         self.source = "import components.property_analysis as page\npage.show_property_analysis()\n"
 
     def tearDown(self):

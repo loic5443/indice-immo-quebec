@@ -19,6 +19,7 @@ _RQ_RECORDS = "https://www.revenuquebec.ca/fr/entreprises/taxes/tpstvh-et-tvq/re
 _FIELDS = (
     ("authority", "Autorité fiscale", "Inscrire exactement ARC ou Revenu Québec."),
     ("procedure", "Procédure", "Inscrire examen de déclaration (ARC, particulier) ou demande de pièces (Revenu Québec, entreprise)."),
+    ("request_subject", "Nature exacte des justificatifs demandés", "Exemple fictif : preuves de dépenses de véhicule pour la période indiquée; reprenez le sujet de la demande, sans NAS, numéro de dossier ni montant personnel inutile."),
     ("period_start", "Début de la période visée", "Date AAAA-MM-JJ figurant dans la demande ou confirmée à partir du dossier fiscal."),
     ("period_end", "Fin de la période visée", "Date AAAA-MM-JJ; ne pas supposer une année civile."),
     ("letter_date", "Date de la demande", "Date AAAA-MM-JJ de la demande authentifiée."),
@@ -84,6 +85,8 @@ def validate_context(context, *, as_of=None):
         errors.append("Choisissez une seule autorité prise en charge : ARC ou Revenu Québec.")
     elif procedure != _PROCEDURES[authority]:
         errors.append("Procédure hors périmètre ou non confirmée pour cette autorité.")
+    if not 3 <= len(_text(context, "request_subject")) <= 500:
+        errors.append("Indiquez la nature précise des justificatifs demandés, sans renseignement sensible inutile.")
     dates = {}
     for key, label, _ in _FIELDS:
         if key in {"period_start", "period_end", "letter_date", "deadline"}:

@@ -76,7 +76,17 @@ class PublicUiRegressionTests(unittest.TestCase):
         self.assertEqual(list(app.exception), [])
 
     def test_analysis_gates_results_and_keeps_step_labels_consistent(self):
-        app = self._component("components.property_analysis", "show_property_analysis")
+        app = AppTest.from_string(f"""
+from pathlib import Path
+from unittest.mock import patch
+import components.property_analysis as page
+import components.tool_access as tool_page
+from data.database import get_user
+db = Path({str(self.db)!r})
+user = get_user(1,db)
+with patch.object(page,"DATABASE_PATH",db), patch.object(page,"is_authenticated",lambda:True), patch.object(page,"current_user",lambda:user), patch.object(tool_page,"DATABASE_PATH",db), patch.object(tool_page,"is_authenticated",lambda:True), patch.object(tool_page,"current_user",lambda:user):
+    page.show_property_analysis()
+""")
         app.run(timeout=20)
         self.assertEqual(list(app.metric), [])
         self.assertTrue(any("Aucune analyse personnelle" in item.value for item in app.info))
@@ -105,8 +115,11 @@ class PublicUiRegressionTests(unittest.TestCase):
         home.run(timeout=20)
         self.assertEqual(list(home.exception), [])
         self.assertTrue(any('199' in item.value for item in home.caption))
-        self.assertEqual(sum('Voir un dossier exemple, sans compte' == item.label for item in home.button), 1)
-        self.assertTrue(any('Cinq nouveaux dossiers' in item.value for item in home.caption))
+        self.assertEqual(sum('Voir un dossier exemple' == item.label for item in home.button), 1)
+        self.assertTrue(any('cinq nouveaux dossiers' in item.value.casefold() for item in home.caption))
+        home.button(key='home_pro_demo').click().run(timeout=20)
+        self.assertEqual(home.session_state['main_navigation'], 'Dossiers IA')
+        self.assertTrue(home.session_state['dossier_examples_open'])
         feedback = AppTest.from_string(
             "import components.feedback as page\n"
             "original_is_authenticated = page.is_authenticated\n"

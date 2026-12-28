@@ -362,8 +362,17 @@ class AddressFormUiTests(unittest.TestCase):
 
         created, _ = create_user("Visiteur test", "visitor@example.invalid", "test-password-only-456", self.db)
         self.assertTrue(created)
+        # This journey deliberately saves two distinct property calculations.
+        # Give the synthetic account the actual premium entitlement.
+        with sqlite3.connect(self.db) as connection:
+            connection.execute("UPDATE users SET plan='premium' WHERE email='visitor@example.invalid'")
         user = authenticate_user("visitor@example.invalid", "test-password-only-456", self.db)
         self.assertIsNotNone(user)
+        import components.tool_access as tool_page
+        for name, value in {"DATABASE_PATH": self.db, "is_authenticated": lambda: True, "current_user": lambda: user}.items():
+            active_patch = patch.object(tool_page, name, value)
+            active_patch.start()
+            self.addCleanup(active_patch.stop)
         unavailable = lambda *_args, **_kwargs: property_analysis.SuggestionResponse(
             "unavailable", message="Service externe indisponible"
         )

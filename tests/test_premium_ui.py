@@ -40,6 +40,67 @@ page.show_premium()
         self.assertIn("Aucun paiement n’est demandé", text)
         self.assertIn("Créer mon espace pour être averti", [button.label for button in app.button])
 
+    def test_professional_offer_is_primary_and_official_workflows_are_free(self):
+        app = self._app(False)
+        self.assertFalse(app.exception)
+        self.assertEqual(app.title[0].value, "Les offres Cenlio pour votre entreprise")
+        copy = " ".join(item.value for item in [*app.markdown, *app.caption, *app.subheader])
+        for fragment in ("199 CAD/mois ou 1 999 CAD/an, plus taxes applicables",
+                         "travaux et rénovation", "factures et reçus", "fiche fournisseur",
+                         "Premier brouillon IA réussi gratuit par compte, sans carte",
+                         "3 tentatives par compte et 30 pour tout le site par jour UTC, dont 10 réservées aux abonnés",
+                         "Démarches officielles — accès sans abonnement", "archive ZIP",
+                         "ne garantit aucune acceptation"):
+            self.assertIn(fragment, copy)
+        self.assertNotIn("tarif annuel réservé de 999", copy)
+        self.assertTrue(any(x.label.startswith("Autre offre : Premium individuel") for x in app.expander))
+        app.button(key="premium_official").click().run(timeout=20)
+        self.assertEqual(app.session_state["main_navigation"], "Démarches officielles")
+        app.button(key="premium_try_ai").click().run(timeout=20)
+        self.assertEqual(app.session_state["main_navigation"], "Dossiers IA")
+
+    def test_professional_checkout_reuses_private_invitation_and_public_prices(self):
+        from streamlit.testing.v1 import AppTest
+        script = f'''
+import components.premium as page
+import components.transition as transition
+import streamlit as st
+from types import SimpleNamespace
+page.DATABASE_PATH = r"{self.database_path}"
+page.is_authenticated = lambda: True
+page.current_user = lambda: {{"id": {self.user["id"]}, "plan": "free", "role": "user"}}
+page.billing_config = lambda: SimpleNamespace(mode="test")
+page.available_offer = lambda: (None,None)
+transition.pilot_eligible = lambda *_: False
+def fake_checkout(user_id, path, offer):
+    st.session_state["chosen_offer"] = (user_id,offer)
+    return "https://checkout.stripe.com/c/pay/test"
+transition.create_checkout = fake_checkout
+page.show_premium()
+'''
+        from unittest.mock import patch
+        with patch("components.transition.create_checkout"), patch("components.transition.pilot_eligible"):
+            app = AppTest.from_string(script).run(timeout=20)
+            self.assertFalse(app.exception)
+            plan = next(x for x in app.radio if x.label == "Facturation")
+            self.assertEqual(plan.options, ["199 $ CA par mois", "1 999 $ CA par an"])
+            self.assertTrue(app.button(key="pro_checkout").disabled)
+            plan.set_value("1 999 $ CA par an").run(timeout=20)
+            next(x for x in app.checkbox if "1 999 $ CA par an" in x.label).set_value(True).run(timeout=20)
+            app.button(key="pro_checkout").click().run(timeout=20)
+            self.assertFalse(app.exception)
+            self.assertEqual(app.session_state["chosen_offer"], (self.user["id"], "professional_annual"))
+            eligible = AppTest.from_string(script.replace("transition.pilot_eligible = lambda *_: False",
+                                                          "transition.pilot_eligible = lambda *_: True")).run(timeout=20)
+            self.assertFalse(eligible.exception)
+            plan = next(x for x in eligible.radio if x.label == "Facturation")
+            self.assertEqual(plan.options, ["199 $ CA par mois", "999 $ CA par an"])
+            plan.set_value("999 $ CA par an").run(timeout=20)
+            next(x for x in eligible.checkbox if "999 $ CA par an" in x.label).set_value(True).run(timeout=20)
+            eligible.button(key="pro_checkout").click().run(timeout=20)
+            self.assertEqual(eligible.session_state["chosen_offer"], (self.user["id"], "professional_annual_pilot"))
+
+
     def test_premium_beta_account_sees_its_current_access(self):
         app = self._app(True, "premium")
         self.assertFalse(app.exception)

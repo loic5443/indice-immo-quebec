@@ -48,6 +48,9 @@ class ContractorPublicDisclosureTests(unittest.TestCase):
                       'href="/?dossiers_ia=1"', 'href="/conditions"', 'href="/confidentialite"',
                       'src="/videos/cenlio-chrono.mp4"', 'preload="none"'):
             self.assertIn(exact,html)
+        self.assertIn("Démarches officielles, sans abonnement", html)
+        self.assertIn("archive ZIP si les contrôles sont satisfaits", html)
+        self.assertIn('href="/?premium=1"', html)
         self.assertNotIn('autoplay',html)
         self.assertNotIn('<form',html)
         self.assertNotIn('999 $ CA par an</strong>',html.replace('1 999 $ CA par an</strong>','PUBLIC_ANNUAL'))
