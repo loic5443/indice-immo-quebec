@@ -61,6 +61,22 @@ class QualityWorkspaceTests(unittest.TestCase):
         self.owner=SQLiteRepository(self.path).get_user_by_email('qa@example.invalid')['id']
     def tearDown(self):self.temp.cleanup()
 
+    def test_real_uploader_displays_server_file_limit(self):
+        from streamlit.testing.v1 import AppTest
+        script=f'''
+from pathlib import Path
+from unittest.mock import patch
+import components.dossier_ai as page
+path=Path({str(self.path)!r})
+with patch.object(page,'DATABASE_PATH',path),patch.object(page,'is_authenticated',return_value=True),patch.object(page,'current_user',return_value={{'id':{self.owner}}}),patch.object(page,'configured',return_value=True),patch.object(page,'_show_examples',lambda:None):
+    page.show_dossier_ai()
+'''
+        app=AppTest.from_string(script).run(timeout=25)
+        self.assertEqual(list(app.exception),[])
+        uploader=next(u for u in app.get('file_uploader') if u.proto.label=='Glissez vos documents ici')
+        self.assertEqual(uploader.proto.max_upload_size_mb,4)
+        self.assertTrue(any('4 Mo par fichier, 8 Mo au total' in c.value for c in app.caption))
+
     def test_entry_with_mocked_provider_context_confirmation_save_reload(self):
         from streamlit.testing.v1 import AppTest
         script=f'''
@@ -72,6 +88,7 @@ import streamlit as st
 import components.dossier_ai as page
 import components.dossier_workflow as workflow
 from services.dossier_ai import report_pdf
+from services.dossier_ai_service import MAX_DOCUMENT_MIB, MAX_DOCUMENT_BYTES
 from tests.test_dossier_workspace import fixture
 path=Path({str(self.path)!r})
 def prepare(owner,path,profile,documents,consent):
@@ -83,7 +100,11 @@ def prepare(owner,path,profile,documents,consent):
     return {{'result':r,'pdf':report_pdf(r)}}
 files=[SimpleNamespace(name='facture-A.pdf',getvalue=lambda:b'fake-A'),SimpleNamespace(name='facture-B.pdf',getvalue=lambda:b'fake-B')]
 if st.session_state.get('test_restore_only'):files=[]
-with patch.object(page,'DATABASE_PATH',path),patch.object(page,'is_authenticated',return_value=True),patch.object(page,'current_user',return_value={{'id':{self.owner}}}),patch.object(page,'configured',return_value=True),patch.object(page,'_show_examples',lambda:None),patch.object(workflow.st,'file_uploader',return_value=files),patch.object(workflow,'prepare',side_effect=prepare):
+def upload(*args, **kwargs):
+    assert kwargs['max_upload_size'] == MAX_DOCUMENT_MIB == 4
+    assert MAX_DOCUMENT_BYTES == 4 * 1024 * 1024
+    return files
+with patch.object(page,'DATABASE_PATH',path),patch.object(page,'is_authenticated',return_value=True),patch.object(page,'current_user',return_value={{'id':{self.owner}}}),patch.object(page,'configured',return_value=True),patch.object(page,'_show_examples',lambda:None),patch.object(workflow.st,'file_uploader',side_effect=upload),patch.object(workflow,'prepare',side_effect=prepare):
     page.show_dossier_ai()
 '''
         app=AppTest.from_string(script).run(timeout=25)

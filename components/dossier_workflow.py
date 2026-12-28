@@ -5,7 +5,7 @@ import os
 import streamlit as st
 from components.sidebar import go_to
 from services.dossier_ai import PROFILES,DossierAIError,provider_details,review,report_pdf,CONTEXT_FIELDS,working_context,working_label
-from services.dossier_ai_service import prepare
+from services.dossier_ai_service import MAX_DOCUMENT_MIB, prepare
 from services.dossier_presentation import groups,suggested_choice,review_documents,csv_export,review_checklist
 from services import dossier_workspace as workspace
 
@@ -259,8 +259,8 @@ def show_workspace(path,user,enabled,allowed,examples):
             st.markdown('### 1. Ajoutez vos documents')
             profile=st.selectbox('Choisissez l’un des 3 types de dossiers IA',list(PROFILES),format_func=lambda p:LABELS[p],key='dossier_ai_profile', filter_mode=None)
             generation=st.session_state.get('dossier_ai_generation',0)
-            files=st.file_uploader('Glissez vos documents ici',type=['pdf','docx','txt','png','jpg','jpeg'],accept_multiple_files=True,key=f'dossier_ai_files_{generation}')
-            st.caption('Un seul brouillon gratuit par compte. Ensuite, abonnement requis. Limite de 3 tentatives par compte et 30 pour tout le site par jour UTC, dont 10 réservées aux abonnés, échecs compris. 1 à 3 fichiers · PDF, Word, texte ou photo · 4 Mo par fichier, 8 Mo au total. Pour les dépenses : une facture ou un reçu par fichier.')
+            files=st.file_uploader('Glissez vos documents ici',type=['pdf','docx','txt','png','jpg','jpeg'],accept_multiple_files=True,max_upload_size=MAX_DOCUMENT_MIB,key=f'dossier_ai_files_{generation}')
+            st.caption(f'Un seul brouillon gratuit par compte. Ensuite, abonnement requis. Limite de 3 tentatives par compte et 30 pour tout le site par jour UTC, dont 10 réservées aux abonnés, échecs compris. 1 à 3 fichiers · PDF, Word, texte ou photo · {MAX_DOCUMENT_MIB} Mo par fichier, 8 Mo au total. Pour les dépenses : une facture ou un reçu par fichier.')
             batch=_batch(profile,provider,files)
             if st.session_state.get('dossier_ai_batch')!=batch:
                 if st.session_state.get('dossier_ai_output'):

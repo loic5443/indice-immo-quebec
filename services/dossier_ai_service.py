@@ -15,6 +15,8 @@ from services.ai_capacity import ACCOUNT_LIMIT,SITE_LIMIT,FREE_LIMIT,ALERT_AT,lo
 from services.dossier_ai import PROFILES, DossierAIError, configured, provider_details
 
 CONSENT_VERSION = 'document-ai-2026-12-12-v1'
+MAX_DOCUMENT_MIB = 4
+MAX_DOCUMENT_BYTES = MAX_DOCUMENT_MIB * 1024 * 1024
 LOCK = threading.BoundedSemaphore(1)
 
 
@@ -57,7 +59,7 @@ def prepare(actor, path, profile, documents, consent=False, env=None, runner=Non
     for doc in documents:
         if not isinstance(doc, dict) or not isinstance(doc.get('name'), str) or not isinstance(doc.get('content'), bytes):
             raise DossierAIError('Document invalide.')
-        if Path(doc['name']).suffix.lower() not in {'.pdf', '.txt', '.docx', '.png', '.jpg', '.jpeg'} or not 0 < len(doc['content']) <= 4*1024*1024:
+        if Path(doc['name']).suffix.lower() not in {'.pdf', '.txt', '.docx', '.png', '.jpg', '.jpeg'} or not 0 < len(doc['content']) <= MAX_DOCUMENT_BYTES:
             raise DossierAIError('PDF, texte, DOCX ou PNG/JPG uniquement, maximum 4 Mo par document.')
         total += len(doc['content'])
         name=re.sub(r'[\x00-\x1f]','',re.split(r'[/\\]',doc['name'])[-1])[:80].casefold()
