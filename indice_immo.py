@@ -23,7 +23,7 @@ from components.sidebar import show_sidebar
 from data.database import initialize_database
 
 
-st.set_page_config(page_title="Cenlio | Vos documents, un dossier clair", page_icon=BytesIO(favicon_png()), layout="wide", initial_sidebar_state="collapsed")
+st.set_page_config(page_title="Cenlio | Dossiers IA, factures et soumissions au Québec", page_icon=BytesIO(favicon_png()), layout="wide", initial_sidebar_state="collapsed")
 st.markdown("<script>document.documentElement.lang='fr-CA';document.documentElement.setAttribute('translate','no');</script><meta http-equiv='content-language' content='fr-CA'>", unsafe_allow_html=True)
 
 initialize_database()
@@ -68,6 +68,10 @@ if st.query_params.get("analyse") == "1":
 if st.query_params.get('dossiers_ia') == '1':
     st.query_params.pop('dossiers_ia', None)
     st.session_state['main_navigation'] = 'Dossiers IA'
+
+if st.query_params.get('demarches') == '1':
+    st.query_params.pop('demarches', None)
+    st.session_state['main_navigation'] = 'Démarches officielles'
 
 if is_authenticated() and st.session_state.get("return_to_tool_after_auth") in {"Analyser", "Mon budget", "Marché", "Mes questions", "Comparer mes offres", "Espace professionnels", "Dossiers professionnels", "Dossiers IA", "Démarches officielles"}:
     st.session_state["main_navigation"] = st.session_state.pop("return_to_tool_after_auth")

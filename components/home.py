@@ -61,4 +61,4 @@ def show_home():
         st.caption('Inclus avec Cenlio Professionnel à 199 CAD/mois ou 1 999 CAD/an, cinq nouveaux dossiers immobiliers par mois pour un utilisateur, taxes applicables, s’il y a lieu. Conditions détaillées avant paiement.')
         for label,page in [('Mon budget d’achat','Mon budget'),('Comparer des hypothèques','Comparer mes offres'),('Analyser une propriété','Analyser')]:
             st.button(label,on_click=go_to,args=(page,),key='home_'+page)
-    st.markdown('[Dossiers IA pour les entrepreneurs](/dossiers-ia-entrepreneurs-quebec) · [Parler à Cenlio](mailto:contactcenlio@gmail.com) · [Confidentialité](/confidentialite) · [Conditions](/conditions)')
+    st.markdown('[Dossiers IA pour les entrepreneurs](/dossiers-ia-entrepreneurs-quebec) · [Guides pratiques gratuits](/guides-entrepreneurs-quebec) · [Parler à Cenlio](mailto:contactcenlio@gmail.com) · [Confidentialité](/confidentialite) · [Conditions](/conditions)')
