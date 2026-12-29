@@ -7,7 +7,7 @@ import subprocess
 import sys
 import tempfile
 import zipfile
-from xml.etree import ElementTree
+from defusedxml import ElementTree
 
 class ReaderError(ValueError):
     pass
@@ -59,7 +59,7 @@ def read_file(path):
                     break
     elif suffix in {'.png','.jpg','.jpeg'}:
         from PIL import Image, ImageOps
-        with Image.open(path) as image:
+        with Image.open(path, formats=["PNG"] if suffix == ".png" else ["JPEG"]) as image:
             if image.width*image.height>25000000:
                 raise ReaderError('Image trop grande : maximum 25 millions de pixels.')
             image = ImageOps.exif_transpose(image).convert('RGB')

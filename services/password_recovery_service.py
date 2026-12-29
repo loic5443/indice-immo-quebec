@@ -37,6 +37,8 @@ def request_recovery(email, database_path, environment=None, sender=send_email, 
         return False, "La récupération par courriel n’est pas disponible pour le moment."
     now = int(time.time() if now is None else now)
     normalized = str(email).strip().lower()
+    if len(normalized) > 254 or normalized.count("@") != 1 or any(c.isspace() or ord(c) < 32 for c in normalized):
+        return True, REQUEST_MESSAGE
     if not claim_attempt(normalized, "reset", database_path, now):
         return False, "Trop de demandes rapprochées. Aucun nouveau courriel n’a été envoyé. Réessayez dans 15 minutes; les liens déjà reçus restent valables 30 minutes après leur envoi."
     user = SQLiteRepository(database_path).get_user_by_email(normalized)
@@ -75,6 +77,14 @@ def redeem_recovery(token, password, confirmation, database_path, now=None):
     if not isinstance(token, str) or len(token) < 32 or len(token) > 128:
         return False, INVALID_MESSAGE
     now = int(time.time() if now is None else now)
+    # Reject unknown/expired tokens before CPU-expensive password work. The
+    # transaction below repeats this check so concurrent use remains single-use.
+    with closing(SQLiteRepository(database_path)._connect()) as connection:
+        candidate = connection.execute("SELECT expires_at, used_at FROM password_reset_tokens WHERE token_hash=?", (_hash(token),)).fetchone()
+    if candidate is None or candidate["used_at"] is not None or now >= candidate["expires_at"]:
+        return False, INVALID_MESSAGE
+    if not claim_attempt(_hash(token), "redeem", database_path, now):
+        return False, INVALID_MESSAGE
     password_hash, salt = _hash_password(password)
     with closing(SQLiteRepository(database_path)._connect()) as connection, connection:
         connection.execute("BEGIN IMMEDIATE")

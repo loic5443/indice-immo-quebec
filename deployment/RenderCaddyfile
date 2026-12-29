@@ -16,6 +16,22 @@
 
 :{$PORT:10000} {
 	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		Content-Security-Policy "frame-ancestors 'self'; object-src 'none'; base-uri 'self'; script-src 'self' 'sha256-CmtOtYEde70mkwdft/bpTLRvk4Ebz/c0990f4bbBhos=' 'sha256-THxz9J9+wf7rhwR2YkXJoSZ13UCmYyC+3lNDv2+8ugA=' 'sha256-UAVC6JqaXBLbZ9C+1R4EQNmQA2Kz6xpts9OCtZlXqi8='; worker-src 'self' blob:"
+		X-Frame-Options "SAMEORIGIN"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+	}
+	handle /.well-known/security.txt {
+		header Content-Type "text/plain; charset=utf-8"
+		respond <<SECURITY
+Contact: mailto:contactcenlio@gmail.com
+Expires: 2027-12-28T00:00:00Z
+Preferred-Languages: fr, en
+SECURITY
+	}
 	@deployment path /_deployment/ready /_deployment/pro-offer /_deployment/document-import
 	handle @deployment {
 		reverse_proxy 127.0.0.1:8000

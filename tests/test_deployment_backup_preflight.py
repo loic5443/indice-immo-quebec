@@ -46,11 +46,11 @@ class DeploymentBackupTests(unittest.TestCase):
         before = self.source.read_bytes()
         outcome = prepare_migration_backup(self.source)
         self.assertEqual(outcome, {"status": "verified", "schema_version": "0042",
-                                   "pending_migrations": 1})
+                                   "pending_migrations": 2})
         self.assertEqual(self.source.read_bytes(), before)
         copy = next((self.root / "backups").glob("pre-migration-*.sqlite"))
         self.assertEqual(verify_backup(copy)["schema_version"], "0042")
-        self.assertEqual(initialize_database(self.source), ["0043"])
+        self.assertEqual(initialize_database(self.source), ["0043", "0044"])
         self.assertEqual(initialize_database(self.source), [])
         with closing(sqlite3.connect(self.source)) as db:
             self.assertEqual(db.execute("SELECT COUNT(*) FROM users").fetchone()[0], 1)

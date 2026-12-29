@@ -234,7 +234,7 @@ class PrivatePilotOfferTests(unittest.TestCase):
         create_user("Existing","existing@example.test","test-long-password",deployed_db)
         with closing(SQLiteRepository(deployed_db)._connect()) as db,db:
             db.execute("INSERT INTO billing_accounts(user_id,customer_id,mode,status) VALUES(1,'cus_old','test','active')")
-        self.assertEqual(runner.apply_migrations(deployed_db),["0043"])
+        self.assertEqual(runner.apply_migrations(deployed_db),["0043","0044"])
         self.assertEqual(runner.apply_migrations(deployed_db),[])
         self.assertEqual(billing_account(1,deployed_db)["customer_id"],"cus_old")
         self.assertFalse(eligible(1,deployed_db))

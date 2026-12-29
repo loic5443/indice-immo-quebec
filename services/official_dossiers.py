@@ -17,7 +17,7 @@ import sys
 import time
 from unicodedata import normalize, category
 from zipfile import BadZipFile, ZIP_DEFLATED, ZipFile
-from xml.etree import ElementTree
+from defusedxml import ElementTree
 
 MAX_FILES = 20
 MAX_FILE_BYTES = 16 * 1024 * 1024  # PDF only
@@ -235,11 +235,11 @@ def _valid_pdf(data):
 def _valid_image(data, ext):
     try:
         from PIL import Image
-        with Image.open(BytesIO(data)) as image:
+        with Image.open(BytesIO(data), formats=["PNG"] if ext == "png" else ["JPEG"]) as image:
             if image.format != ("PNG" if ext == "png" else "JPEG") or image.width * image.height > 16_000_000:
                 return False
             image.verify()
-        with Image.open(BytesIO(data)) as image:
+        with Image.open(BytesIO(data), formats=["PNG"] if ext == "png" else ["JPEG"]) as image:
             image.load()
         return True
     except Exception:

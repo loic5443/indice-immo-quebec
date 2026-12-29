@@ -333,9 +333,28 @@ def show_account() -> None:
                 st.success("Connexion réussie.")
                 st.rerun()
     with register_tab:
+        from services.signup_verification import required as signup_verification_required, request_code
+        verify_signup = signup_verification_required()
+        challenge = None
+        verification_code = None
+        if verify_signup:
+            signup_email = st.text_input("Adresse courriel", key="signup_verified_email", max_chars=254)
+            if st.button("Recevoir mon code de vérification", key="signup_request_code"):
+                ok, notice, challenge = request_code(signup_email, DATABASE_PATH)
+                if ok:
+                    st.session_state["signup_challenge"] = challenge
+                    st.info(notice)
+                else:
+                    st.warning(notice)
+            challenge = st.session_state.get("signup_challenge")
+            st.caption("Nous vérifions votre courriel avant de créer le compte. Le code expire après 10 minutes.")
         with st.form("register_form"):
             name = st.text_input("Nom")
-            email = st.text_input("Adresse courriel", key="register_email")
+            if verify_signup:
+                email = signup_email
+                verification_code = st.text_input("Code de vérification (8 chiffres)", max_chars=8, key="signup_code")
+            else:
+                email = st.text_input("Adresse courriel", key="register_email")
             password = st.text_input("Mot de passe", type="password", key="register_password")
             confirmation = st.text_input("Confirmer le mot de passe", type="password")
             if st.session_state.get('return_to_tool_after_auth')=='Dossiers IA':
@@ -367,8 +386,10 @@ def show_account() -> None:
             else:
                 created, message = register_beta_user(
                     name, email, password, DATABASE_PATH, invitation_code=invitation_code, referral_code=referral_code,
+                    verification_challenge=challenge, verification_code=verification_code,
                 )
                 if created:
+                    st.session_state.pop("signup_challenge", None)
                     # The account and its invitation, when required, are now
                     # committed together.  A failed code can never leave an
                     # uncounted account or consume a beta place by itself.

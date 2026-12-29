@@ -11,6 +11,7 @@ from services.auth_service import _hash_password, _now
 
 def _hash(code): return hashlib.sha256(code.encode()).hexdigest()
 def create_invitation(actor_id,database_path,label="",max_uses=1,expires_at=None):
+ _admin(actor_id,database_path)
  code=secrets.token_urlsafe(18); repo=SQLiteRepository(database_path)
  with closing(repo._connect()) as c,c:
   c.execute("INSERT INTO beta_invitations(code,code_hash,label,max_uses,creator_id,expires_at) VALUES(?,?,?,?,?,?)",(secrets.token_hex(16),_hash(code),label,max_uses,actor_id,expires_at));c.execute("INSERT INTO admin_audit_log(actor_id,action,metadata) VALUES(?,?,?)",(actor_id,"invitation_created",'{}'))
@@ -24,6 +25,7 @@ def validate_invitation(code,database_path):
   row=c.execute("SELECT * FROM beta_invitations WHERE code_hash=?",(_hash(code),)).fetchone()
  return invitation_status(row)
 def revoke_invitation(actor_id, invitation_id,database_path):
+ _admin(actor_id,database_path)
  with closing(SQLiteRepository(database_path)._connect()) as c,c: c.execute("UPDATE beta_invitations SET active=0,revoked_at=? WHERE rowid=?",(datetime.now(timezone.utc).isoformat(),invitation_id));c.execute("INSERT INTO admin_audit_log(actor_id,action) VALUES(?,?)",(actor_id,"invitation_revoked"))
 
 def registration_allowed(code,database_path,development_mode=False):
@@ -37,7 +39,7 @@ def registration_allowed(code,database_path,development_mode=False):
  return True,""
 
 
-def register_beta_user(name, email, password, database_path, invitation_code="", profile=None, development_mode=False, referral_code=""):
+def register_beta_user(name, email, password, database_path, invitation_code="", profile=None, development_mode=False, referral_code="", verification_challenge=None, verification_code=None):
  """Create an account and consume its invitation in one SQLite transaction.
 
  The former UI flow checked an invitation, created the account, then consumed
@@ -49,6 +51,16 @@ def register_beta_user(name, email, password, database_path, invitation_code="",
  """
  profile = profile or UserProfile()
  normalized_email = str(email or "").strip().lower()
+ from services.signup_verification import required, consume_in_connection, INVALID_MESSAGE
+ from services.auth_attempt_service import claim_attempt
+ from services.auth_service import validate_registration
+ verify = required()
+ if verify:
+  errors = validate_registration(str(name or ""), normalized_email, password, password)
+  if errors:
+   return False, errors[0]
+  if not claim_attempt(normalized_email, "register", database_path):
+   return False, "Trop de tentatives. Réessayez plus tard."
  password_hash, password_salt = _hash_password(password)
  repo = SQLiteRepository(database_path)
  with closing(repo._connect()) as connection:
@@ -64,6 +76,10 @@ def register_beta_user(name, email, password, database_path, invitation_code="",
    if user_count >= int(settings["max_participants"]):
     connection.rollback()
     return False, "La capacité bêta est atteinte."
+
+   if verify and not consume_in_connection(connection, normalized_email, verification_challenge, verification_code):
+    connection.commit()
+    return False, INVALID_MESSAGE
 
    invitation = None
    if settings["invitation_required"] and not development_mode:
@@ -100,7 +116,7 @@ def register_beta_user(name, email, password, database_path, invitation_code="",
    return False, str(error)
   except sqlite3.IntegrityError:
    connection.rollback()
-   return False, "Un compte existe déjà pour cette adresse courriel."
+   return False, ("Impossible de terminer l’inscription. Connectez-vous ou utilisez la récupération de compte." if verify else "Un compte existe déjà pour cette adresse courriel.")
   except sqlite3.Error:
    connection.rollback()
    return False, "La création du compte n’a pas pu être terminée. Réessayez plus tard."

@@ -25,7 +25,7 @@ from domain.scenarios import build_resilience_tests, build_standard_scenarios
 from services.market_data_service import market_context_snapshot
 from domain.immovalue import SubjectProperty, estimate_immovalue
 from domain.objectives import ANALYSIS_OBJECTIVES
-from services.comparable_csv import csv_template, validate_csv_rows
+from services.comparable_csv import MAX_CSV_BYTES, MAX_CSV_ROWS, csv_template, validate_csv_rows
 from services.comparable_workspace import (
     PROPERTY_TYPES,
     comparison_conclusion,
@@ -2575,11 +2575,14 @@ def _show_immovalue(address_lookup: dict | None = None) -> dict:
     with st.expander("Import avancé (CSV local)", expanded=False):
         st.caption("Le fichier reste local. Utilisez l’assistant ci-dessus si vous préférez ajouter vos comparables un par un.")
         st.download_button("Télécharger le modèle CSV", csv_template(), "comparables-cenlio.csv", "text/csv")
-        uploaded = st.file_uploader("Importer un CSV local (jamais transmis à un service externe)", type="csv", key="comparables_csv")
+        uploaded = st.file_uploader("Importer un CSV local (jamais transmis à un service externe)", type="csv", key="comparables_csv", max_upload_size=1)
         sales_confirmed = st.checkbox("Je confirme que les lignes représentent des ventes conclues", key="csv_sales_confirmed")
         import_rights = st.checkbox("Je confirme mon droit d’utilisation pour ce fichier", key="csv_import_rights")
         if uploaded:
-            valid_rows, row_errors = validate_csv_rows(uploaded.getvalue().decode("utf-8-sig", errors="replace"), import_rights, sales_confirmed)
+            if uploaded.size > MAX_CSV_BYTES:
+                valid_rows, row_errors = [], [{"line": 0, "error": "Fichier CSV limité à 1 Mo."}]
+            else:
+                valid_rows, row_errors = validate_csv_rows(uploaded.getvalue().decode("utf-8-sig", errors="replace"), import_rights, sales_confirmed)
             st.caption(f"Prévisualisation locale : {len(valid_rows)} ligne(s) valide(s), {len(row_errors)} erreur(s).")
             if valid_rows:
                 st.dataframe(valid_rows, hide_index=True, width="stretch")
@@ -2587,6 +2590,9 @@ def _show_immovalue(address_lookup: dict | None = None) -> dict:
                 st.error(f"Ligne {error['line']} : {error['error']}")
             if st.button("Importer les lignes valides", disabled=not valid_rows, key="confirm_csv_import"):
                 unique = [item for item in valid_rows if not duplicate_comparable(item, [*manual_comparables, *csv_comparables])]
+                if len(csv_comparables) + len(unique) > MAX_CSV_ROWS:
+                    st.error("Maximum 500 comparables importés par session.")
+                    return
                 st.session_state["iv_csv_comparables"] = [*csv_comparables, *unique]
                 st.success(f"{len(unique)} ligne(s) valide(s) importée(s) localement.")
                 st.rerun()

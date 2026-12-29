@@ -3,6 +3,11 @@
 # Watching files would restart Streamlit in the middle of that transaction.
 # Production-style sessions therefore reload only when the server is restarted.
 fileWatcherType = "none"
+maxUploadSize = 16
+maxMessageSize = 64
+enableCORS = true
+enableXsrfProtection = true
+enableAgentApi = false
 
 [theme]
 base = "light"
@@ -13,3 +18,4 @@ textColor = "#172033"
 
 [client]
 toolbarMode = "minimal"
+showErrorDetails = "none"
