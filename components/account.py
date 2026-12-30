@@ -1,5 +1,6 @@
 """Account screen for the local Cenlio MVP."""
 
+from contextlib import nullcontext
 from html import escape
 
 import streamlit as st
@@ -19,7 +20,7 @@ from services.alert_email_service import (
     set_alert_email_consent,
     verify_alert_email_configuration,
 )
-from services.auth_service import validate_login_submission
+from services.auth_service import validate_login_submission, validate_registration_identity
 from domain.objectives import ANALYSIS_OBJECTIVES
 
 
@@ -259,7 +260,8 @@ def show_account() -> None:
                 key="account_risk", filter_mode=None
             )
             analytics_consent = st.checkbox(
-                "Autoriser les mesures d’utilisation anonymisées", value=bool(user.get("analytics_consent")), key="account_analytics_consent",
+                "Autoriser les mesures d’utilisation liées à mon compte (facultatif)", value=bool(user.get("analytics_consent")), key="account_analytics_consent",
+                help="Désactivées par défaut. Ce choix est distinct des statistiques anonymes de visite, disponibles dans Confidentialité.",
             )
             marketing_consent = st.checkbox(
                 "Accepter les communications liées à Cenlio", value=bool(user.get("marketing_consent")), key="account_marketing_consent",
@@ -338,25 +340,79 @@ def show_account() -> None:
         challenge = None
         verification_code = None
         if verify_signup:
-            signup_email = st.text_input("Adresse courriel", key="signup_verified_email", max_chars=254)
-            if st.button("Recevoir mon code de vérification", key="signup_request_code"):
-                ok, notice, challenge = request_code(signup_email, DATABASE_PATH)
-                if ok:
-                    st.session_state["signup_challenge"] = challenge
-                    st.info(notice)
+            # Keep the address tied to the challenge, independently of widget
+            # values. Editing it requires a new code and cannot silently bind
+            # an old code to a different recipient.
+            pending = st.session_state.get("signup_pending_identity")
+            challenge = st.session_state.get("signup_challenge")
+            if not (isinstance(pending, tuple) and len(pending) == 2 and isinstance(challenge, str)):
+                st.session_state.pop("signup_challenge", None)
+                st.session_state.pop("signup_pending_identity", None)
+                st.caption("Étape 1 sur 2 — Vos coordonnées")
+                name = st.text_input("Nom", key="signup_name", max_chars=80, autocomplete="name")
+                email = st.text_input("Adresse courriel", key="signup_verified_email", max_chars=254, autocomplete="email")
+                st.caption("Nous vérifions votre courriel avant de créer le compte. Le code expire après 10 minutes.")
+                if st.button("Recevoir mon code de vérification", key="signup_request_code", type="primary", width="stretch"):
+                    errors = validate_registration_identity(name, email)
+                    if errors:
+                        for error in errors:
+                            st.error(error)
+                    else:
+                        ok, notice, new_challenge = request_code(email, DATABASE_PATH)
+                        if ok and new_challenge:
+                            st.session_state["signup_pending_identity"] = (name.strip(), email.strip().lower())
+                            st.session_state["signup_challenge"] = new_challenge
+                            st.session_state["signup_notice"] = notice
+                            st.session_state["account_entry_tab"] = "Créer un compte"
+                            st.rerun()
+                        else:
+                            st.warning(notice)
+                return
+
+            name, email = pending
+            st.caption("Étape 2 sur 2 — Vérification et mot de passe")
+            st.text(f"Nom : {name}")
+            st.text(f"Adresse courriel : {email}")
+            edit, resend = st.columns(2)
+            if edit.button("Modifier mes coordonnées", key="signup_edit_identity", width="stretch"):
+                # No widgets using these keys have been rendered in this run.
+                st.session_state["signup_name"] = name
+                st.session_state["signup_verified_email"] = email
+                _clear_signup_challenge()
+                st.session_state["account_entry_tab"] = "Créer un compte"
+                st.rerun()
+            if resend.button("Renvoyer un code", key="signup_resend_code", width="stretch"):
+                ok, notice, new_challenge = request_code(email, DATABASE_PATH)
+                if ok and new_challenge:
+                    st.session_state["signup_challenge"] = new_challenge
+                    challenge = new_challenge
+                    st.session_state.pop("signup_code", None)
+                    st.session_state["signup_notice"] = notice
                 else:
                     st.warning(notice)
-            challenge = st.session_state.get("signup_challenge")
-            st.caption("Nous vérifions votre courriel avant de créer le compte. Le code expire après 10 minutes.")
-        with st.form("register_form"):
-            name = st.text_input("Nom")
-            if verify_signup:
-                email = signup_email
-                verification_code = st.text_input("Code de vérification (8 chiffres)", max_chars=8, key="signup_code")
-            else:
+            if st.session_state.get("signup_notice"):
+                st.info(st.session_state["signup_notice"])
+            st.caption("Le code contient 8 chiffres et expire après 10 minutes. Vérifiez vos courriels indésirables.")
+            verification_code = st.text_input("Code de vérification (8 chiffres)", max_chars=8, key="signup_code", autocomplete="one-time-code")
+
+        # The verified flow uses live widgets so customers see validation hints
+        # after editing, before submitting. Local mode retains a batched form.
+        with (nullcontext() if verify_signup else st.form("register_form")):
+            if not verify_signup:
+                name = st.text_input("Nom")
                 email = st.text_input("Adresse courriel", key="register_email")
-            password = st.text_input("Mot de passe", type="password", key="register_password")
-            confirmation = st.text_input("Confirmer le mot de passe", type="password")
+            st.caption("Choisissez un mot de passe de 12 caractères minimum (1 024 maximum). Les espaces font partie du mot de passe; vérifiez les espaces accidentels au début ou à la fin.")
+            password = st.text_input("Mot de passe", type="password", key="register_password", autocomplete="new-password")
+            confirmation = st.text_input("Confirmer le mot de passe", type="password", key="register_confirmation", autocomplete="new-password")
+            if verify_signup:
+                if password and len(password) < 12:
+                    st.warning("Le mot de passe doit contenir au moins 12 caractères.")
+                elif len(password) > 1024:
+                    st.warning("Le mot de passe doit contenir au plus 1 024 caractères.")
+                if confirmation and password != confirmation:
+                    st.warning("La confirmation du mot de passe ne correspond pas. Vérifiez chaque caractère, y compris les espaces.")
+                elif password and confirmation and 12 <= len(password) <= 1024:
+                    st.success("Les deux mots de passe correspondent.")
             if st.session_state.get('return_to_tool_after_auth')=='Dossiers IA':
                 referral_code = invitation_code = ''
                 st.caption('Après votre inscription, vous retrouverez vos dossiers IA.')
@@ -377,9 +433,14 @@ def show_account() -> None:
                 invitation_code = st.text_input("Code d'invitation bêta (si requis)")
                 st.caption("Vous choisirez votre profil et vos préférences dans le court démarrage suivant."
                            " Ces choix peuvent être modifiés plus tard dans Mon compte.")
-            submitted = st.form_submit_button("Créer mon compte", type="primary", width="stretch")
+            if verify_signup:
+                submitted = st.button("Créer mon compte", key="signup_submit", type="primary", width="stretch")
+            else:
+                submitted = st.form_submit_button("Créer mon compte", type="primary", width="stretch")
         if submitted:
             errors = validate_registration(name, email, password, confirmation)
+            if verify_signup and (not verification_code or len(verification_code) != 8 or not verification_code.isascii() or not verification_code.isdigit()):
+                errors.append("Saisissez le code de vérification à 8 chiffres reçu par courriel.")
             if errors:
                 for error in errors:
                     st.error(error)
@@ -389,18 +450,24 @@ def show_account() -> None:
                     verification_challenge=challenge, verification_code=verification_code,
                 )
                 if created:
-                    st.session_state.pop("signup_challenge", None)
                     # The account and its invitation, when required, are now
-                    # committed together.  A failed code can never leave an
-                    # uncounted account or consume a beta place by itself.
+                    # committed together. A failed code cannot consume a beta place.
                     user = _start_new_account_session(email, password)
+                    _clear_signup_challenge()
                     if user is None:
                         st.error("Compte créé, mais la connexion locale n’a pas pu démarrer. Connectez-vous avec vos identifiants.")
+                        st.session_state["account_entry_tab"] = "Connexion"
                     else:
                         st.session_state["account_creation_notice"] = message
                         st.rerun()
                 else:
                     st.error(message)
+
+
+def _clear_signup_challenge() -> None:
+    """Forget the prior challenge and secret widgets when editing an address."""
+    for key in ("signup_challenge", "signup_pending_identity", "signup_notice", "signup_code", "register_password", "register_confirmation"):
+        st.session_state.pop(key, None)
 
 
 def _show_onboarding(user: dict) -> None:

@@ -20,7 +20,7 @@ Tester d'abord trois documents fictifs et contrôler les champs, citations, cont
 
 ## Limites et délais
 
-1–3 fichiers PDF/DOCX/TXT/PNG/JPG, 4 Mo par fichier et 8 Mo par lot; maximum 24 000 caractères / 60 passages. Lecture locale bornée à 9 secondes au total; appel IA au maximum 18 secondes; processus complet interrompu après 28 secondes. Le PDF de brouillon fait partie du traitement. Le dépôt réseau, l'attente de l'interface et la vérification humaine sont exclus du chronomètre. Ce budget de temps ne garantit pas une préparation réussie : un document difficile, un fournisseur lent ou un refus produit une erreur explicite. Aucune relance payante automatique.
+Dépôt progressif de fichiers PDF/DOCX/TXT/PNG/JPG (chaque document doit contribuer au moins un passage lisible), 4 Mo par fichier et 8 Mo par lot; maximum 24 000 caractères / 60 passages. Lecture locale bornée à 9 secondes au total; appel IA au maximum 18 secondes; processus complet interrompu après 28 secondes. Le PDF de brouillon fait partie du traitement. Le dépôt réseau, l'attente de l'interface et la vérification humaine sont exclus du chronomètre. Ce budget de temps ne garantit pas une préparation réussie : un document difficile, un fournisseur lent ou un refus produit une erreur explicite. Aucune relance payante automatique.
 
 Trois tentatives par utilisateur et dix globalement par jour UTC, échecs inclus, réservation transactionnelle. Une préparation simultanée par processus. Ces plafonds limitent les appels, pas un montant monétaire garanti : configurer également les contrôles de coût du fournisseur. Aucun débit API réel ni test de latence réelle ne doit être annoncé avant activation et mesure.
 

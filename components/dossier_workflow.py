@@ -1,11 +1,15 @@
 """A short document-to-report workflow with explicit review and opt-in storage."""
+from dataclasses import dataclass
 import hashlib
 import json
 import os
 import streamlit as st
 from components.sidebar import go_to
 from services.dossier_ai import PROFILES,DossierAIError,provider_details,review,report_pdf,CONTEXT_FIELDS,working_context,working_label
-from services.dossier_ai_service import MAX_DOCUMENT_MIB, prepare
+from services.dossier_ai_service import (
+    MAX_DOCUMENT_MIB, MAX_DOCUMENT_BYTES, MAX_TOTAL_BYTES, MAX_PASSAGES,
+    validate_documents, prepare,
+)
 from services.dossier_presentation import groups,suggested_choice,review_documents,csv_export,review_checklist
 from services import dossier_workspace as workspace
 
@@ -24,7 +28,9 @@ def _account(signup=False):
 def _batch(profile,provider,files):
     digest=hashlib.sha256((profile+'|'+provider['id']+'|'+os.environ.get('CENLIO_DOCUMENT_AI_MODEL','')).encode())
     for file in files:
-        digest.update(file.name.encode());digest.update(file.getvalue())
+        name=file.name.encode()
+        digest.update(len(name).to_bytes(8,'big'));digest.update(name)
+        content=file.getvalue();digest.update(len(content).to_bytes(8,'big'));digest.update(content)
     return digest.hexdigest()
 
 
@@ -56,6 +62,73 @@ def _field(result,field,indices,key,previous=None):
         st.caption('Licence non repérée. Demandez le numéro RBQ à l’entreprise si nécessaire. Vous pouvez continuer sans ce numéro.')
     correction=st.text_input(label+' — à compléter',value=previous.get('value','') if previous else '',max_chars=300,key=key+'_manual')
     return None,correction
+
+
+@dataclass(frozen=True)
+class _SessionUpload:
+    name: str
+    data: bytes
+
+    @property
+    def size(self):
+        return len(self.data)
+
+    def getvalue(self):
+        return self.data
+
+
+def _append_upload(entries, upload):
+    """Keep a single explicit addition; reject without mutating the batch."""
+    if upload is None:
+        raise DossierAIError('Choisissez un fichier à ajouter.')
+    remaining = MAX_TOTAL_BYTES - sum(f.size for f in entries)
+    if not 1 <= upload.size <= min(MAX_DOCUMENT_BYTES, remaining):
+        raise DossierAIError('Ce fichier est vide ou dépasse le budget restant ou 4 Mo par fichier.')
+    data = upload.getvalue()
+    if not isinstance(data, bytes) or len(data) != upload.size:
+        raise DossierAIError('Taille du fichier incohérente; choisissez-le de nouveau.')
+    updated = [*entries, _SessionUpload(upload.name, data)]
+    validate_documents([{'name':f.name,'content':f.data} for f in updated])
+    return updated
+
+
+def _remove_upload(index):
+    entries = list(st.session_state.get('dossier_ai_uploads', []))
+    if 0 <= index < len(entries):
+        entries.pop(index)
+        st.session_state['dossier_ai_uploads'] = entries
+
+
+def _file_collection(generation):
+    store = 'dossier_ai_uploads'
+    entries = list(st.session_state.get(store, []))
+    total = sum(f.size for f in entries)
+    remaining = max(0, MAX_TOTAL_BYTES-total)
+    st.caption(f'{len(entries)} fichier(s) ajouté(s) · {total:,} octets utilisés · {remaining:,} octets restants (sur 8 Mo).'.replace(',', ' '))
+    for index, file in enumerate(entries):
+        st.text(f'{index+1}. {file.name} — '+f'{file.size:,}'.replace(',', ' ')+' octets')
+        st.button(f'Retirer le fichier {index+1}', key=f'{store}_remove_{index}', on_click=_remove_upload, args=(index,))
+    pending = False
+    if remaining and len(entries)<MAX_PASSAGES:
+        sequence = st.session_state.get('dossier_ai_upload_sequence',0)
+        upload = st.file_uploader('Glissez vos documents ici',type=['pdf','docx','txt','png','jpg','jpeg'],
+                                  accept_multiple_files=False,
+                                  max_upload_size=min(MAX_DOCUMENT_MIB,max(1,(remaining+1048575)//1048576)),
+                                  key=f'dossier_ai_files_{generation}_{sequence}')
+        pending = upload is not None
+        if st.button('Ajouter ce fichier au dossier',disabled=not pending,key='dossier_ai_add_file'):
+            try:
+                st.session_state[store]=_append_upload(entries,upload)
+            except DossierAIError as error:
+                st.error(str(error))
+            else:
+                st.session_state['dossier_ai_upload_sequence']=sequence+1
+                st.rerun()
+        if pending:
+            st.info('Ajoutez ce fichier au dossier (ou retirez-le de la zone de dépôt) avant de lancer la préparation.')
+    else:
+        st.info('Budget de taille ou de lecture atteint. Retirez un fichier avant d’en ajouter un autre.')
+    return entries,pending
 
 
 def _show_selected_filenames(files):
@@ -108,6 +181,9 @@ def _results(user,path):
     a.metric('Documents',len(groups(result)))
     b.metric('Champs proposés',len({v['field'] for v in result['candidates']}))
     c.metric('Traitement',f"{result.get('seconds',0):.1f} s")
+    with st.expander('Documents lus pour cette préparation'):
+        for name in groups(result):
+            st.text(name)
     st.caption('Les valeurs uniques sont préremplies. Vérifiez les propositions et les autres valeurs disponibles. Vérifiez les sources avant de confirmer.')
     if result.get('rejected'):st.caption(f"{result['rejected']} proposition(s) sans preuve suffisante ont été écartées.")
     with st.expander('Repères pour la vérification',expanded=True):
@@ -273,9 +349,8 @@ def show_workspace(path,user,enabled,allowed,examples):
             st.markdown('### 1. Ajoutez vos documents')
             profile=st.selectbox('Choisissez l’un des 3 types de dossiers IA',list(PROFILES),format_func=lambda p:LABELS[p],key='dossier_ai_profile', filter_mode=None)
             generation=st.session_state.get('dossier_ai_generation',0)
-            files=st.file_uploader('Glissez vos documents ici',type=['pdf','docx','txt','png','jpg','jpeg'],accept_multiple_files=True,max_upload_size=MAX_DOCUMENT_MIB,key=f'dossier_ai_files_{generation}')
-            _show_selected_filenames(files)
-            st.caption(f'Un seul brouillon gratuit par compte. Ensuite, abonnement requis. Limite de 3 tentatives par compte et 30 pour tout le site par jour UTC, dont 10 réservées aux abonnés, échecs compris. 1 à 3 fichiers · PDF, Word, texte ou photo · {MAX_DOCUMENT_MIB} Mo par fichier, 8 Mo au total. Pour les dépenses : une facture ou un reçu par fichier.')
+            files,pending_upload=_file_collection(generation)
+            st.caption(f'Un seul brouillon gratuit par compte. Ensuite, abonnement requis. Limite de 3 tentatives par compte et 30 pour tout le site par jour UTC, dont 10 réservées aux abonnés, échecs compris. Ajoutez vos fichiers un à un · PDF, Word, texte ou photo · {MAX_DOCUMENT_MIB} Mo par fichier, 8 Mo au total; maximum 24 000 caractères lisibles et 60 passages. Pour les dépenses : une facture ou un reçu par fichier.')
             batch=_batch(profile,provider,files)
             if st.session_state.get('dossier_ai_batch')!=batch:
                 if st.session_state.get('dossier_ai_output'):
@@ -298,7 +373,7 @@ def show_workspace(path,user,enabled,allowed,examples):
                 st.write('Pilote : 3 tentatives par compte et 30 pour tout le site par jour UTC, dont 10 réservées aux abonnés, échecs compris. La préparation vise moins de 30 secondes pour des fichiers lisibles; le transfert et votre vérification sont exclus. Un dépassement arrête la demande.')
                 st.link_button('Données traitées par '+provider['name'],provider['data_url'])
             consent=st.checkbox('Je suis autorisé à utiliser ces documents et j’accepte la transmission de leur texte à '+provider['name']+'.',key=f'dossier_ai_consent_{batch}')
-            if st.button('Préparer mon dossier',type='primary',disabled=state=='used' or not files or not consent,key='dossier_ai_prepare'):
+            if st.button('Préparer mon dossier',type='primary',disabled=state=='used' or not files or not consent or pending_upload,key='dossier_ai_prepare'):
                 from components.usage_measurement import measure
                 measure("ai_prepare_requested")
                 for key in ('dossier_ai_output','dossier_ai_selected','dossier_ai_review_pdf','dossier_ai_saved'):st.session_state.pop(key,None)

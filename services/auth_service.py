@@ -32,8 +32,8 @@ def _hash_password(password: str, salt: bytes | None = None) -> tuple[str, str]:
     return derived_key.hex(), actual_salt.hex()
 
 
-def validate_registration(name: str, email: str, password: str, confirmation: str, profile: UserProfile | None = None) -> list[str]:
-    """Validate account and profile inputs before storing anything."""
+def validate_registration_identity(name: str, email: str) -> list[str]:
+    """Validate a name and address before sending an email challenge."""
     errors: list[str] = []
     normalized_name = name.strip()
     normalized_email = email.strip()
@@ -49,6 +49,12 @@ def validate_registration(name: str, email: str, password: str, confirmation: st
         or any(character.isspace() for character in normalized_email)
     ):
         errors.append("Veuillez saisir une adresse courriel valide.")
+    return errors
+
+
+def validate_registration(name: str, email: str, password: str, confirmation: str, profile: UserProfile | None = None) -> list[str]:
+    """Validate account and profile inputs before storing anything."""
+    errors = validate_registration_identity(name, email)
     if len(password) < 12:
         errors.append("Le mot de passe doit contenir au moins 12 caractères.")
     if len(password) > 1024:

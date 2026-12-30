@@ -75,6 +75,7 @@ with patch.object(page,'DATABASE_PATH',path),patch.object(page,'is_authenticated
         self.assertEqual(list(app.exception),[])
         uploader=next(u for u in app.get('file_uploader') if u.proto.label=='Glissez vos documents ici')
         self.assertEqual(uploader.proto.max_upload_size_mb,4)
+        self.assertFalse(uploader.proto.multiple_files)
         self.assertTrue(any('4 Mo par fichier, 8 Mo au total' in c.value for c in app.caption))
 
     def test_entry_with_mocked_provider_context_confirmation_save_reload(self):
@@ -99,12 +100,13 @@ def prepare(owner,path,profile,documents,consent):
     st.session_state['test_provider_called']=st.session_state.get('test_provider_called',0)+1
     r=fixture()
     return {{'result':r,'pdf':report_pdf(r)}}
-files=[SimpleNamespace(name='facture-A.pdf',getvalue=lambda:b'fake-A'),SimpleNamespace(name='facture-B.pdf',getvalue=lambda:b'fake-B')]
+files=[SimpleNamespace(name='facture-A.pdf',size=6,getvalue=lambda:b'fake-A'),SimpleNamespace(name='facture-B.pdf',size=6,getvalue=lambda:b'fake-B')]
 if st.session_state.get('test_restore_only'):files=[]
 def upload(*args, **kwargs):
     assert kwargs['max_upload_size'] == MAX_DOCUMENT_MIB == 4
     assert MAX_DOCUMENT_BYTES == 4 * 1024 * 1024
-    return files
+    sequence=st.session_state.get('dossier_ai_upload_sequence',0)
+    return files[sequence] if sequence<len(files) else None
 with patch.object(page,'DATABASE_PATH',path),patch.object(page,'is_authenticated',return_value=True),patch.object(page,'current_user',return_value={{'id':{self.owner}}}),patch.object(page,'configured',return_value=True),patch.object(page,'_show_examples',lambda:None),patch.object(workflow.st,'file_uploader',side_effect=upload),patch.object(workflow,'prepare',side_effect=prepare),patch.object(usage_measurement,'DATABASE_PATH',path):
     usage_measurement.show_measurement_choice()
     page.show_dossier_ai()
@@ -113,8 +115,12 @@ with patch.object(page,'DATABASE_PATH',path),patch.object(page,'is_authenticated
         self.assertEqual(list(app.exception),[])
         from services.usage_measurement import summary
         self.assertEqual(summary(self.path)['visit'],0)
-        app.checkbox(key='usage_consent').check().run(timeout=25)
+        app.checkbox(key='usage_choice_v2').check().run(timeout=25)
         app.selectbox(key='dossier_ai_profile').select('expenses').run(timeout=25)
+        for _ in range(2):
+            self.assertTrue(app.button(key='dossier_ai_prepare').disabled)
+            app.button(key='dossier_ai_add_file').click().run(timeout=25)
+            self.assertEqual(list(app.exception),[])
         app.text_input(key='dossier_ai_label').set_value('Factures QA')
         app.text_input(key='dossier_ai_context_purpose').set_value('Rapprochement décembre')
         app.text_input(key='dossier_ai_context_area').set_value('Valleyfield')

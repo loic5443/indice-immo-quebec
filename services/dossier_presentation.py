@@ -183,6 +183,13 @@ def build_pdf(result):
             if len(alternatives)>1:story.append(p(fields[key]+' (versions des documents) : '+' / '.join(alternatives)))
     for line in profile['checks']:story.append(p('• '+line))
     story += [Spacer(1,14),p('Sources et extraits','Heading1'),p('Chaque référence renvoie au document lu. La présence dans un document ne confirme pas sa véracité.')]
+    # Keep the complete source inventory, including files without an AI
+    # proposal or without selected fields. Avoid pretending they were verified.
+    if result.get('source_documents'):
+        story.append(p('Documents lus pour cette préparation', 'Heading2'))
+        for source in result['source_documents']:
+            count = sum(c['document'] == source and c.get('origin') != 'manual' for _, c in indexed)
+            story.append(p(source+' — '+str(count)+' source(s) de renseignement dans ce PDF.'))
     for ref,c in indexed:
         content=[p(ref+' - '+fields[c['field']],'Heading3')]
         if c.get('origin')=='manual':

@@ -44,7 +44,7 @@ if st.query_params.get("reset_token"):
     st.session_state["main_navigation"] = "Mon compte"
     st.session_state.pop("current_user", None)
 
-from components.usage_measurement import measure, show_measurement_choice
+from components.usage_measurement import measure
 
 if st.query_params.get("budget") == "1":
     st.query_params.pop("budget", None)
@@ -77,7 +77,7 @@ if is_authenticated() and st.session_state.get("return_to_tool_after_auth") in {
     st.session_state["main_navigation"] = st.session_state.pop("return_to_tool_after_auth")
 
 page = show_sidebar()
-show_measurement_choice()
+measure("visit")
 measured_pages = {
     "Démonstration": "demo", "Analyser": "analysis_started", "Premium": "premium",
     "Dossiers IA": "ai_workspace_view",

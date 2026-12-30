@@ -7,11 +7,13 @@ import subprocess
 import sys
 import time
 from services.dossier_ai import DossierAIError, request_ai, report_pdf
+from services.dossier_ai_service import MAX_CHARACTERS, MAX_PASSAGES
 
 
 def read_documents(manifest, started=None):
     started = time.monotonic() if started is None else started
     blocks = []
+    characters = 0
     for doc in manifest['documents']:
         remaining = min(9 - (time.monotonic() - started), 5)
         if remaining < .3:
@@ -32,12 +34,16 @@ def read_documents(manifest, started=None):
         # Do not silently omit pages then call the dossier complete.
         if data.get('warnings'):
             raise DossierAIError('Lecture partielle du document. Séparez-le ou fournissez une version lisible avant de lancer l’IA.')
+        source_start = len(blocks)
         for block in data.get('blocks', []):
             if block['text'].strip():
+                characters += len(block['text'])
+                if characters > MAX_CHARACTERS or len(blocks) >= MAX_PASSAGES:
+                    raise DossierAIError('Le parcours rapide accepte au maximum 24 000 caractères et 60 passages. Séparez ce dossier.')
                 blocks.append({'id': len(blocks), 'document': doc['name'], 'location': block['location'],
                                'text': block['text'], 'ocr': bool(block.get('ocr'))})
-    if sum(len(b['text']) for b in blocks) > 24000 or len(blocks) > 60:
-        raise DossierAIError('Le parcours rapide accepte au maximum 24 000 caractères et 60 passages. Séparez ce dossier.')
+        if len(blocks) == source_start:
+            raise DossierAIError('Au moins un document ne contient aucun texte lisible. Aucun envoi IA effectué. Retirez-le ou fournissez une copie lisible.')
     if not blocks:
         raise DossierAIError('Aucun texte lisible. Aucun envoi IA effectué.')
     return blocks

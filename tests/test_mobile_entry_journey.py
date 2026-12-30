@@ -23,7 +23,7 @@ with closing(SQLiteRepository(DATABASE_PATH)._connect()) as conn, conn:
 
 app = AppTest.from_file("indice_immo.py", default_timeout=25).run()
 assert not app.exception
-assert not app.checkbox(key="usage_consent").value
+assert not any(x.key == "usage_choice_v2" for x in app.checkbox)
 app.button(key="home_official_dossier").click().run()
 assert not app.exception and app.session_state["main_navigation"] == "Démarches officielles"
 assert not app.get("file_uploader")
@@ -66,7 +66,7 @@ with patch.object(page, "_read_uploads", return_value=(dict(sources, **pieces), 
 app.radio(key="primary_navigation").set_value("Dossiers IA").run()
 assert not app.exception and app.session_state["main_navigation"] == "Dossiers IA"
 assert any("Dossiers IA" in x.value for x in app.title)
-assert not app.checkbox(key="usage_consent").value
+assert not any(x.key == "usage_choice_v2" for x in app.checkbox)
 """
 
 

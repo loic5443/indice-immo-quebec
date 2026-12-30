@@ -18,7 +18,7 @@ Recherche et mise en œuvre du 15 décembre 2026. Aucun dossier privé de client
 
 ## Fonctionnement et limites
 
-L’utilisateur choisit un usage et dépose de un à trois documents autorisés. Lecture PDF/DOCX/texte et OCR des photos, extraction IA, contrôle des citations et génération PDF s’enchaînent automatiquement. Les valeurs uniques sont proposées; les conflits restent à sélectionner. L’utilisateur confirme le résultat, puis télécharge PDF/CSV ou choisit explicitement un enregistrement privé. Il peut reprendre, exporter et supprimer ses dossiers.
+L’utilisateur choisit un usage et ajoute un à un ses documents autorisés dans les limites de taille et de lecture affichées. Lecture PDF/DOCX/texte et OCR des photos, extraction IA, contrôle des citations et génération PDF s’enchaînent automatiquement. Les valeurs uniques sont proposées; les conflits restent à sélectionner. L’utilisateur confirme le résultat, puis télécharge PDF/CSV ou choisit explicitement un enregistrement privé. Il peut reprendre, exporter et supprimer ses dossiers.
 
 Le stockage conserve uniquement valeurs, extraits et noms de fichiers nécessaires au résultat, jamais les fichiers sources. Accès contrôlé par propriétaire, versions contre les écrasements et export/suppression avec le compte. Le prestataire IA reçoit le texte après consentement explicite. Le pilote reste réservé aux comptes autorisés.
 

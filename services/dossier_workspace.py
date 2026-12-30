@@ -6,7 +6,7 @@ import json
 import time
 from repositories.sqlite_repository import SQLiteRepository
 from services.dossier_ai import PROFILES, DossierAIError, working_context, working_label
-from services.dossier_ai_service import pilot_allowed
+from services.dossier_ai_service import pilot_allowed, MAX_PASSAGES
 
 
 def _actor(db,actor):
@@ -25,14 +25,18 @@ def _payload(result,label):
     context=working_context(result.get('context'))
     if context:data['context']=context
     names=result.get('source_documents',[])
-    if not isinstance(names,list) or len(names)>3 or any(not isinstance(v,str) or not 1<=len(v)<=80 for v in names):
+    if not isinstance(names,list) or len(names)>MAX_PASSAGES or any(not isinstance(v,str) or not 1<=len(v)<=80 for v in names):
         raise DossierAIError('Sources du dossier invalides.')
     data['source_documents']=list(dict.fromkeys(names))
     if type(data.get('reviewed')) is not bool:
         raise DossierAIError('Statut du dossier invalide.')
     for name in ('candidates','selected'):
         rows=data.get(name,[])
-        if not isinstance(rows,list) or len(rows)>40:
+        # Up to 40 model proposals; manual review can add a value per field
+        # for every expense document. Preserve the independent payload cap.
+        row_limit = (MAX_PASSAGES * len(PROFILES['expenses']['fields']) + 40
+                     if name == 'selected' and data['profile'] == 'expenses' else 40)
+        if not isinstance(rows,list) or len(rows)>row_limit:
             raise DossierAIError('Trop de renseignements dans ce dossier.')
         clean=[]
         for row in rows:

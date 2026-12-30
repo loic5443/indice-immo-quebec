@@ -14,6 +14,7 @@ class PrivacyUiTests(unittest.TestCase):
         self.assertIn("seulement après votre consentement", text)
         self.assertIn("ne sont pas envoyés aux mesures", text)
         self.assertIn("aucun paiement réel", text)
+        self.assertFalse(app.checkbox(key="usage_choice_v2").value)
         labels = [button.label for button in app.button]
         self.assertIn("Gérer mes données", labels)
         self.assertIn("Analyser une propriété", labels)

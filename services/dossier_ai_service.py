@@ -17,6 +17,10 @@ from services.dossier_ai import PROFILES, DossierAIError, configured, provider_d
 CONSENT_VERSION = 'document-ai-2026-12-12-v1'
 MAX_DOCUMENT_MIB = 4
 MAX_DOCUMENT_BYTES = MAX_DOCUMENT_MIB * 1024 * 1024
+MAX_TOTAL_BYTES = 8 * 1024 * 1024
+MAX_PASSAGES = 60  # every readable source must contribute at least one passage
+MAX_CHARACTERS = 24000
+DOCUMENT_SUFFIXES = {'.pdf', '.txt', '.docx', '.png', '.jpg', '.jpeg'}
 LOCK = threading.BoundedSemaphore(1)
 
 
@@ -42,6 +46,41 @@ def access_state(actor,path):
         return _access_state(db,actor,int(time.time()))
 
 
+def safe_source_name(name):
+    return re.sub(r'[\x00-\x1f\x7f]', '', re.split(r'[/\\]', name)[-1])[:80]
+
+
+def validate_documents(documents):
+    """Bound upload resources before reserving a preparation.
+
+    The count follows from the nonempty passage budget, not a separate
+    commercial quota. Preserve the sanitized source name and original suffix
+    separately, because a long name may lose its extension when truncated.
+    """
+    if not isinstance(documents, list) or not documents:
+        raise DossierAIError('Ajoutez au moins un document.')
+    if len(documents) > MAX_PASSAGES:
+        raise DossierAIError('Chaque document doit fournir du texte lisible; maximum 60 passages au total. Séparez le dossier.')
+    names, total, validated = set(), 0, []
+    for doc in documents:
+        if not isinstance(doc, dict) or not isinstance(doc.get('name'), str) or not isinstance(doc.get('content'), bytes):
+            raise DossierAIError('Document invalide.')
+        suffix = Path(doc['name']).suffix.lower()
+        if suffix not in DOCUMENT_SUFFIXES or not 0 < len(doc['content']) <= MAX_DOCUMENT_BYTES:
+            raise DossierAIError('PDF, texte, DOCX ou PNG/JPG uniquement, maximum 4 Mo par document (aucun fichier vide).')
+        name = safe_source_name(doc['name'])
+        if not name.strip():
+            raise DossierAIError('Le fichier doit porter un nom lisible.')
+        if name.casefold() in names:
+            raise DossierAIError('Deux fichiers portent le même nom. Renommez-les pour garder leurs renseignements séparés.')
+        names.add(name.casefold())
+        total += len(doc['content'])
+        if total > MAX_TOTAL_BYTES:
+            raise DossierAIError('Maximum 8 Mo par préparation.')
+        validated.append({'name': name, 'suffix': suffix, 'content': doc['content']})
+    return validated
+
+
 def prepare(actor, path, profile, documents, consent=False, env=None, runner=None):
     env = dict(os.environ if env is None else env)
     if not pilot_allowed(actor, path, env):
@@ -52,22 +91,7 @@ def prepare(actor, path, profile, documents, consent=False, env=None, runner=Non
         raise DossierAIError('Autorisez explicitement la lecture et l’envoi du texte à '+provider_details(env)['name']+' avant de continuer.')
     if profile not in PROFILES:
         raise DossierAIError('Type de dossier non pris en charge.')
-    if not isinstance(documents, list) or not 1 <= len(documents) <= 3:
-        raise DossierAIError('Le parcours rapide accepte de un à trois documents.')
-    total = 0
-    names=set()
-    for doc in documents:
-        if not isinstance(doc, dict) or not isinstance(doc.get('name'), str) or not isinstance(doc.get('content'), bytes):
-            raise DossierAIError('Document invalide.')
-        if Path(doc['name']).suffix.lower() not in {'.pdf', '.txt', '.docx', '.png', '.jpg', '.jpeg'} or not 0 < len(doc['content']) <= MAX_DOCUMENT_BYTES:
-            raise DossierAIError('PDF, texte, DOCX ou PNG/JPG uniquement, maximum 4 Mo par document.')
-        total += len(doc['content'])
-        name=re.sub(r'[\x00-\x1f]','',re.split(r'[/\\]',doc['name'])[-1])[:80].casefold()
-        if name in names:
-            raise DossierAIError('Deux fichiers portent le même nom. Renommez-les pour garder leurs renseignements séparés.')
-        names.add(name)
-    if total > 8*1024*1024:
-        raise DossierAIError('Maximum 8 Mo par préparation.')
+    documents = validate_documents(documents)
     if not LOCK.acquire(blocking=False):
         raise DossierAIError('Une préparation est en cours. Réessayez dans un instant.')
     attempt = None
@@ -99,10 +123,10 @@ def prepare(actor, path, profile, documents, consent=False, env=None, runner=Non
         with tempfile.TemporaryDirectory(prefix='cenlio-ai-') as folder:
             manifest = {'profile': profile, 'documents': []}
             for index, doc in enumerate(documents):
-                suffix = Path(doc['name']).suffix.lower()
+                suffix = doc['suffix']
                 target = Path(folder)/f'document-{index}{suffix}'
                 target.write_bytes(doc['content'])
-                safe_name = re.sub(r'[\x00-\x1f]', '', re.split(r'[/\\]', doc['name'])[-1])[:80]
+                safe_name = doc['name']
                 manifest['documents'].append({'path': str(target), 'name': safe_name})
             source = Path(folder)/'manifest.json'
             source.write_text(json.dumps(manifest), encoding='utf-8')

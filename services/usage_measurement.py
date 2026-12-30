@@ -33,7 +33,7 @@ def forget(path, session):
 
 
 def record(path, session, event, consent=False):
-    if not consent:
+    if consent is not True:
         return False
     if event not in EVENTS or not re.fullmatch(r"[a-f0-9]{32}", session):
         raise ValueError("Invalid measurement")

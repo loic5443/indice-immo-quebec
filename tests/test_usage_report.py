@@ -111,14 +111,17 @@ class UsageReportTests(unittest.TestCase):
             with patch("components.usage_measurement.DATABASE_PATH", db):
                 app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "indice_immo.py"), default_timeout=25).run()
                 self.assertFalse(app.exception)
-                self.assertFalse(app.checkbox(key="usage_consent").value)
+                self.assertNotIn("usage_choice_v2", [c.key for c in app.checkbox])
                 self.assertEqual(summary(db)["visit"], 0)
-                app.checkbox(key="usage_consent").set_value(True).run()
+                app.button(key="secondary_privacy").click().run()
+                self.assertFalse(app.checkbox(key="usage_choice_v2").value)
+                self.assertEqual(summary(db)["visit"], 0)
+                app.checkbox(key="usage_choice_v2").set_value(True).run()
                 self.assertFalse(app.exception)
                 self.assertEqual(summary(db)["visit"], 1)
                 app.run()
                 self.assertEqual(summary(db)["visit"], 1)
-                app.checkbox(key="usage_consent").set_value(False).run()
+                app.checkbox(key="usage_choice_v2").set_value(False).run()
                 self.assertFalse(app.exception)
                 with closing(sqlite3.connect(db)) as connection:
                     # Withdrawal removes this session, without affecting others.
@@ -126,19 +129,48 @@ class UsageReportTests(unittest.TestCase):
                 second = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "indice_immo.py"), default_timeout=25).run()
                 self.assertFalse(second.exception)
                 self.assertEqual(summary(db)["visit"], 0)
-                second.checkbox(key="usage_consent").set_value(True).run()
+                self.assertNotIn("usage_choice_v2", [c.key for c in second.checkbox])
+                second.button(key="secondary_privacy").click().run()
+                second.checkbox(key="usage_choice_v2").set_value(True).run()
                 self.assertFalse(second.exception)
                 self.assertEqual(summary(db)["visit"], 1)
+                second.radio(key="primary_navigation").set_value("Accueil").run()
+                self.assertNotIn("usage_choice_v2", [c.key for c in second.checkbox])
                 second.button(key="home_document_ai").click().run()
+                self.assertNotIn("usage_choice_v2", [c.key for c in second.checkbox])
                 self.assertFalse(second.exception)
                 self.assertEqual(summary(db)["ai_trial_intent"], 1)
                 self.assertEqual(summary(db)["ai_workspace_view"], 1)
                 second.run()
                 self.assertEqual(summary(db)["ai_trial_intent"], 1)
                 self.assertEqual(summary(db)["visit"], 1)
-                second.checkbox(key="usage_consent").set_value(False).run()
+                second.button(key="secondary_privacy").click().run()
+                self.assertTrue(second.checkbox(key="usage_choice_v2").value)
+                second.checkbox(key="usage_choice_v2").set_value(False).run()
                 self.assertEqual(summary(db)["ai_trial_intent"], 0)
                 self.assertEqual(summary(db)["ai_workspace_view"], 0)
+
+    def test_legacy_opt_in_is_not_reused_and_rows_are_removed(self):
+        from streamlit.testing.v1 import AppTest
+        import uuid
+        with tempfile.TemporaryDirectory() as directory:
+            db = Path(directory) / "report.sqlite"
+            initialize_database(db)
+            old = uuid.uuid4().hex
+            record(db, old, "visit", consent=True)
+            with patch("components.usage_measurement.DATABASE_PATH", db):
+                app = AppTest.from_string(
+                    "import streamlit as st\n"
+                    "from components.usage_measurement import measure, show_measurement_choice\n"
+                    "st.session_state.setdefault('usage_consent', True)\n"
+                    f"st.session_state.setdefault('usage_session', {old!r})\n"
+                    "measure('ai_trial_intent')\n"
+                    "show_measurement_choice()"
+                ).run()
+                self.assertFalse(app.exception)
+                self.assertFalse(app.checkbox(key="usage_choice_v2").value)
+                self.assertEqual(summary(db)["visit"], 0)
+                self.assertEqual(summary(db)["ai_trial_intent"], 0)
 
     def test_anonymous_session_event_allowlist_and_retention(self):
         import uuid
@@ -233,11 +265,11 @@ if st.button("Connect administrator fixture"):
                 "os.environ", {"CENLIO_METRICS_TEST_EMAILS":"qa@example.invalid"}
             ):
                 ordinary = AppTest.from_string(script).run()
-                ordinary.checkbox(key="usage_consent").check().run()
+                ordinary.checkbox(key="usage_choice_v2").check().run()
                 self.assertEqual(summary(db)["visit"], 1)
                 for button_index in (0,1):
                     app = AppTest.from_string(script).run()
-                    app.checkbox(key="usage_consent").check().run()
+                    app.checkbox(key="usage_choice_v2").check().run()
                     self.assertEqual(summary(db)["visit"], 2)
                     app.button[button_index].click().run()
                     self.assertFalse(app.exception)
@@ -260,12 +292,12 @@ if st.button("Fictional action"):
 """
             with patch("components.usage_measurement.DATABASE_PATH", db):
                 app = AppTest.from_string(script).run()
-                app.checkbox(key="usage_consent").check().run()
+                app.checkbox(key="usage_choice_v2").check().run()
                 original = app.session_state["usage_session"]
                 with patch("components.usage_measurement.forget", side_effect=sqlite3.OperationalError("busy")):
-                    app.checkbox(key="usage_consent").uncheck().run()
+                    app.checkbox(key="usage_choice_v2").uncheck().run()
                     self.assertTrue(app.session_state["usage_forget_pending"])
-                    app.checkbox(key="usage_consent").check().run()
+                    app.checkbox(key="usage_choice_v2").check().run()
                     app.button[0].click().run()
                     self.assertEqual(summary(db)["ai_trial_intent"], 0)
                     self.assertEqual(app.session_state["usage_session"], original)
@@ -291,8 +323,11 @@ with closing(SQLiteRepository(DATABASE_PATH)._connect()) as conn, conn:
     conn.execute("UPDATE beta_settings SET registrations_open=1, invitation_required=0")
 for consent, email in ((False,"one@example.invalid"),(True,"two@example.invalid")):
     app = AppTest.from_file("indice_immo.py", default_timeout=25).run()
+    assert not any(c.key == "usage_choice_v2" for c in app.checkbox)
     if consent:
-        app.checkbox(key="usage_consent").check().run()
+        app.button(key="secondary_privacy").click().run()
+        app.checkbox(key="usage_choice_v2").check().run()
+        app.radio(key="primary_navigation").set_value("Accueil").run()
     app.button(key="home_document_ai").click().run()
     app.button(key="dossier_ai_signup").click().run()
     next(x for x in app.text_input if x.label == "Nom").set_value("Compte fictif")
@@ -330,7 +365,7 @@ with patch.object(transition,'billing_account',return_value=None),patch.object(t
                 for consent in (False, True):
                     app = AppTest.from_string(script).run()
                     if consent:
-                        app.checkbox(key="usage_consent").check().run()
+                        app.checkbox(key="usage_choice_v2").check().run()
                     next(x for x in app.checkbox if x.label.startswith("J’accepte le paiement")).check().run()
                     app.button(key="pro_checkout").click().run()
                     self.assertFalse(app.exception)

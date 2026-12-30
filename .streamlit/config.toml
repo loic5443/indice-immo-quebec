@@ -19,3 +19,6 @@ textColor = "#172033"
 [client]
 toolbarMode = "minimal"
 showErrorDetails = "none"
+
+[browser]
+gatherUsageStats = false

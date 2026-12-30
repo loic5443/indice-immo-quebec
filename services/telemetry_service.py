@@ -11,9 +11,9 @@ def validate_payload(payload):
  text=" ".join(str(v).lower() for v in payload.values())
  if any(word in text for word in SENSITIVE): raise ValueError("Charge sensible rejetée.")
  if payload.get("event_name") not in ALLOWED_EVENTS: raise ValueError("Événement non autorisé.")
-def record_event(user_id,payload,database_path,consent=True,idempotency_key=None):
+def record_event(user_id,payload,database_path,consent=False,idempotency_key=None):
  if isinstance(payload,str): payload={"event_name":payload}
- if not consent: return False
+ if consent is not True: return False
  validate_payload(payload)
  repo=SQLiteRepository(database_path)
  with closing(repo._connect()) as c,c:

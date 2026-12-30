@@ -5,6 +5,7 @@ import os
 import streamlit as st
 
 from components.sidebar import go_to
+from components.usage_measurement import show_measurement_choice
 
 
 def _privacy_card(label: str, title: str, copy: str) -> None:
@@ -34,7 +35,11 @@ def show_privacy() -> None:
     with consent:
         _privacy_card("VOTRE CHOIX", "Une adresse publique seulement avec accord", "La recherche d’adresse auprès de la source officielle MRNF est effectuée seulement après votre consentement. Vous pouvez toujours poursuivre votre analyse manuellement.")
     with telemetry:
-        _privacy_card("MESURES LIMITÉES", "Aucune adresse dans les mesures", "Les mesures de visite sont désactivées par défaut et indépendantes des consentements du compte. Si vous les activez, seuls les types d’étapes sont comptés par session aléatoire, sans courriel, montant, adresse, IP, empreinte, comparable, mot de passe ni contenu de rapport. Vous pouvez retirer votre accord pour cette session.")
+        _privacy_card("MESURES LIMITÉES", "Aucune adresse dans les mesures", "Les mesures de visite sont désactivées par défaut et indépendantes des consentements du compte. Si vous les activez, seuls les types d’étapes sont comptés par session aléatoire, sans courriel, montant, adresse, IP, empreinte, comparable, mot de passe ni contenu de rapport. Vous pouvez choisir ou retirer votre accord pour cette session ici, sans que cela ne change votre accès aux outils.")
+
+    st.markdown("### Statistiques de visite facultatives")
+    show_measurement_choice()
+    st.caption("Les journaux techniques nécessaires au fonctionnement et à la sécurité ainsi que les totaux d’activité du service sont distincts de ces mesures facultatives.")
 
     st.markdown("<div class='section-space compact-space'></div><p class='eyebrow'>CE QUI EST PARTAGÉ, ET CE QUI NE L’EST PAS</p><div class='section-title' role='heading' aria-level='2'>Une recherche publique reste ciblée.</div>", unsafe_allow_html=True)
     payment_copy = ("<div><span class='data-pill real'>PAIEMENT SÉCURISÉ</span><h3>Votre carte reste chez Stripe</h3><p>Lors d’un abonnement, Stripe reçoit votre courriel et les informations nécessaires au paiement. Cenlio conserve les identifiants et le statut de l’abonnement, sans conserver de numéro de carte.</p></div>"
