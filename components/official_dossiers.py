@@ -8,19 +8,12 @@ from zoneinfo import ZoneInfo
 import streamlit as st
 from components.account import is_authenticated
 from components.tool_access import open_account
+from components.official_navigation import PREFIX, WORKFLOWS
 from services.official_requirements_reader import read_source_hints
 from services.official_dossiers import (
     ALLOWED_TYPES, MAX_FILE_BYTES, MAX_FILES, MAX_REQUIREMENTS, MAX_TOTAL_BYTES,
     Evidence, Requirement, evaluate, export_package, review_token, file_size_limit,
 )
-
-WORKFLOWS = {
-    "Public — appels d’offres": "official_tender",
-    "Fiscal — réponse à une demande de pièces": "official_fiscal",
-    "Municipal — démarches de rénovation au Québec": "official_municipal",
-}
-PREFIX = "official_dossier_"
-
 
 _CONFIRM_FIELDS = {"verified_request", "reference_checked", "scope_confirmed", "form_reviewed",
                    "extra_confirmed", "signature_needed", "mandate_needed", "resolution_needed",
@@ -255,8 +248,16 @@ def show_official_dossiers():
     st.title("Démarches officielles : constituer votre dossier")
     st.write("Préparez les réponses et pièces exigées par l’autorité réelle. Cet outil distinct des dossiers IA effectue des contrôles déterministes et organise votre dossier privé; il repère des passages d’exigences sur demande, sans IA ni exhaustivité, et ne fournit pas de décision officielle.")
     st.caption("Un seul dossier officiel par session : changer de démarche efface les données du dossier précédent. Téléchargez d’abord votre archive si vous souhaitez la conserver.")
-    selected = st.selectbox("Quelle démarche préparez-vous?", list(WORKFLOWS), key=PREFIX + "workflow")
     active_key = PREFIX + "active_workflow"
+    active = st.session_state.get(active_key)
+    # Streamlit can clear a widget key when the account screen replaces this
+    # page. Restore the active journey, not the default tender journey.
+    if PREFIX + "workflow" not in st.session_state and active in WORKFLOWS:
+        st.session_state[PREFIX + "workflow"] = active
+    notice = st.session_state.pop(PREFIX + "entry_notice", "")
+    if notice:
+        st.info(notice)
+    selected = st.selectbox("Quelle démarche préparez-vous?", list(WORKFLOWS), key=PREFIX + "workflow")
     if st.session_state.get(active_key) != selected:
         for old in WORKFLOWS.values():
             if old != WORKFLOWS[selected]:

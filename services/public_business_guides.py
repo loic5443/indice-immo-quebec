@@ -41,7 +41,7 @@ GUIDES = {
             ("Gouvernement du Québec : accéder au SEAO", "https://www.quebec.ca/gouvernement/faire-affaire-gouvernement/outils/systeme-electronique-appel-offre"),
             ("Gouvernement du Québec : répondre à un appel d’offres", "https://www.quebec.ca/gouvernement/faire-affaire-gouvernement/preparer-marches-publics/appel-offres"),
         ],
-        "cta": "Préparer mes pièces sans abonnement", "target": "/?demarches=1",
+        "cta": "Préparer mes pièces sans abonnement", "target": "/?demarches=appel-offres",
     },
     "dossier-permis-renovation-quebec": {
         "title": "Préparer les documents d’un permis de rénovation au Québec",
@@ -57,7 +57,7 @@ GUIDES = {
         "sources": [
             ("Gouvernement du Québec : règlement sur les permis et les certificats", "https://www.quebec.ca/habitation-territoire/amenagement-developpement-territoires/amenagement-territoire/guide-prise-decision-urbanisme/reglementation/reglement-permis-certificats-urbanisme"),
         ],
-        "cta": "Préparer mon dossier municipal gratuitement", "target": "/?demarches=1",
+        "cta": "Préparer mon dossier municipal gratuitement", "target": "/?demarches=permis",
     },
     "justificatifs-fiscaux-arc-revenu-quebec": {
         "title": "Réunir les pièces justificatives demandées par l’ARC ou Revenu Québec",
@@ -74,7 +74,7 @@ GUIDES = {
             ("ARC : répondre à une demande lors d’un examen", "https://www.canada.ca/fr/agence-revenu/services/impot/particuliers/sujets/tout-votre-declaration-revenus/examen-votre-declaration-revenus-arc/lorsque-vous-nous-repondez.html"),
             ("Revenu Québec : Mon dossier pour les entreprises", "https://www.revenuquebec.ca/fr/entreprises/mon-dossier-pour-les-entreprises/"),
         ],
-        "cta": "Préparer mes justificatifs sans abonnement", "target": "/?demarches=1",
+        "cta": "Préparer mes justificatifs sans abonnement", "target": "/?demarches=fiscal",
     },
 }
 
@@ -89,7 +89,10 @@ def _guides_links(exclude=""):
 @router.get(BUSINESS_HUB_PATH, response_class=HTMLResponse)
 def business_guides_hub():
     body = '<h1>Guides pratiques pour les entrepreneurs et les entreprises du Québec</h1><p class="lead">Apprenez à classer les documents de travail et à préparer vos pièces pour les démarches qui concernent votre entreprise ou votre projet de rénovation. Les guides sont gratuits et accessibles sans compte.</p>'
-    body += ''.join(f'<section class="card"><h2><a href="/guides/{slug}">{escape(item["title"])}</a></h2><p>{escape(item["description"])}</p></section>' for slug, item in GUIDES.items())
+    for slug in ("preparer-soumission-appel-offres-quebec", "dossier-permis-renovation-quebec",
+                 "justificatifs-fiscaux-arc-revenu-quebec", "classer-factures-recus-entreprise"):
+        item = GUIDES[slug]
+        body += f'<section class="card"><h2><a href="/guides/{slug}">{escape(item["title"])}</a></h2><p>{escape(item["description"])}</p></section>'
     body += f'<section class="card"><h2>Passer de la lecture à vos documents</h2><p>Les <a href="{CONTRACTOR_PATH}">Dossiers IA</a> préparent un brouillon de travail à vérifier. Les démarches officielles sont un parcours distinct et gratuit qui repose sur les exigences réelles de l’autorité.</p><a class="btn" href="/?demarches=1">Préparer une démarche officielle</a></section>'
     return shell("Guides pratiques pour entrepreneurs du Québec", BUSINESS_HUB_PATH, body,
                  description="Guides gratuits pour classer les factures et reçus, préparer un appel d’offres, un permis de rénovation ou une demande de pièces fiscales au Québec.")

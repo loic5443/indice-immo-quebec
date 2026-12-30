@@ -1,6 +1,7 @@
 """A clear front door for Quebec document workflows, with legacy tools available."""
 import streamlit as st
 from components.sidebar import go_to
+from components.official_navigation import JOURNEYS, open_official_workflow
 
 
 def _trial():
@@ -18,17 +19,31 @@ def _example():
 
 def show_home():
     st.markdown('''<section class="cenlio-hero"><div class="cenlio-hero-main">
-      <p class="cenlio-kicker">POUR LES PARTICULIERS ET LES ENTREPRISES DU QUÉBEC</p>
-      <h1 class="hero-title">Moins de paperasse.<br>Vos dossiers en ordre.</h1>
-      <p class="cenlio-lead">Vous rénovez votre maison, gérez une PME ou faites de la tenue de livres? Déposez vos soumissions, factures, reçus ou propositions de fournisseurs.
-      En 2027, gagnez du temps sur la saisie. L’IA regroupe les montants et leurs sources. Vérifiez, enregistrez et retrouvez vos dossiers par nom.</p>
-      <div class="cenlio-pills"><span>Lecture assistée par IA</span><span>PDF prêt à vérifier</span><span>Espace privé</span></div>
+      <p class="cenlio-kicker">CENLIO · POUR LE QUÉBEC</p>
+      <h1 class="hero-title">Vos démarches.<br>Un dossier clair.</h1>
+      <p class="cenlio-lead">Appels d’offres, permis de rénovation, justificatifs fiscaux : rassemblez vos pièces, repérez ce qui manque et vérifiez votre dossier avant le dépôt.</p>
+      <div class="cenlio-pills"><span>3 démarches guidées</span><span>Archive ZIP privée</span></div>
       </div><div class="cenlio-preview" aria-label="Aperçu illustratif de dossier">
-      <p class="cenlio-kicker">VOTRE DOSSIER, AU CLAIR</p><h2>Projet de rénovation</h2>
-      <div class="cenlio-preview-row"><span>Travaux et entreprise</span><strong>Renseignements regroupés</strong></div>
-      <div class="cenlio-preview-row"><span>Prix et dates différents</span><strong>À départager</strong></div>
-      <div class="cenlio-preview-row"><span>Pièces manquantes</span><strong>À compléter</strong></div>
-      <p class="cenlio-preview-note">Illustration du parcours · aucune donnée client</p></div></section>''',unsafe_allow_html=True)
+      <p class="cenlio-kicker">EXEMPLE FICTIF · APPEL D’OFFRES</p><h2>Votre liste de vérification</h2>
+      <div class="cenlio-preview-row"><span>Bordereau de prix</span><strong>Pièce jointe</strong></div>
+      <div class="cenlio-preview-row"><span>Formulaire signé</span><strong>À vérifier</strong></div>
+      <div class="cenlio-preview-row"><span>Dernier addenda</span><strong>À confirmer</strong></div>
+      <p class="cenlio-preview-note">Exigences fictives : chaque démarche dépend de ses propres instructions.</p></div></section>''',unsafe_allow_html=True)
+    st.subheader("Quelle démarche préparez-vous?")
+    st.caption("Sans abonnement, avec un compte gratuit. Les trois parcours documentaires sont distincts des Dossiers IA.")
+    for col, (slug, title, description, guide) in zip(st.columns(3), JOURNEYS):
+        with col:
+            with st.container(border=True):
+                st.subheader(title)
+                st.write(description)
+                st.button("Commencer", key="home_official_" + slug, on_click=open_official_workflow, args=(slug,), type="primary", width="stretch")
+                st.link_button("Voir les documents à prévoir", guide, width="stretch")
+    st.markdown("**1. Décrivez votre demande · 2. Ajoutez les documents nécessaires · 3. Vérifiez et exportez.**")
+    st.caption("Cenlio organise vos pièces et contrôle leur présence, leur format et vos confirmations, sans fournisseur IA dans ces trois parcours. Les exigences réelles de l’autorité font foi; Cenlio ne signe, ne dépose et ne garantit aucune acceptation.")
+    st.button("Préparer ma démarche officielle", on_click=open_official_workflow, key="home_official_dossier", width="stretch")
+    st.divider()
+    st.subheader("Gagnez aussi du temps avec les Dossiers IA")
+    st.write("Déposez vos soumissions, factures et propositions de fournisseurs pour préparer un brouillon de travail avec les renseignements et leurs sources à vérifier.")
     left,right=st.columns([2,1])
     left.button('Essayer gratuitement les Dossiers IA',type='primary',on_click=_trial,key='home_document_ai',width='stretch')
     right.button('Voir un dossier exemple',on_click=_example,key='home_pro_demo',width='stretch')
@@ -47,13 +62,8 @@ def show_home():
             with st.container(border=True):
                 st.caption(tag);st.subheader(title);st.write(text)
     st.caption('Trois parcours actuellement disponibles, pour préparer un dossier de travail à vérifier. Un document mal adapté peut donner un résultat incomplet; sans renseignement vérifiable, aucun dossier n’est produit.')
-    st.subheader("Préparer une démarche officielle")
-    st.write("Un parcours documentaire distinct, sans abonnement ni envoi à l’IA : préparer une soumission à un appel d’offres public, répondre à certaines demandes de justificatifs fiscaux ou constituer un dossier de rénovation au Québec à partir des exigences municipales actuelles. Vous fournissez les exigences actuelles, vérifiez chacune des pièces et téléchargez une archive privée si les contrôles sont satisfaits.")
-    st.markdown("**Appels d’offres publics du Québec** · **Justificatifs fiscaux (ARC ou Revenu Québec)** · **Permis de rénovation municipal partout au Québec**.")
-    st.button("Préparer ma démarche officielle", on_click=go_to, args=("Démarches officielles",), key="home_official_dossier", width="stretch")
-    st.caption("Les exigences réelles de l’autorité font foi; Cenlio ne signe, ne dépose et ne garantit aucune acceptation.")
     st.subheader('Vous gardez le dernier mot')
-    st.write('Les renseignements trouvés montrent leur document d’origine. Les valeurs différentes restent à choisir et les informations absentes restent à compléter. Votre confirmation prépare le PDF; votre accord conserve le dossier dans votre espace.')
+    st.write('Dans Dossiers IA, les renseignements trouvés montrent leur document d’origine. Les valeurs différentes restent à choisir et les informations absentes restent à compléter. Votre confirmation prépare le PDF; votre accord conserve le dossier dans votre espace.')
     st.caption('Cenlio prépare un document de travail. Il ne signe pas de contrat et ne confirme ni permis, ni admissibilité fiscale, ni conformité.')
     with st.expander('Vous travaillez en immobilier?'):
         st.write('Le Dossier immobilier est un outil distinct, sans envoi au fournisseur IA : vendre pour acheter, calendrier d’argent, chevauchement des transactions et rapport client.')

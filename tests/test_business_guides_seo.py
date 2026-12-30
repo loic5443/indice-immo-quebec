@@ -66,7 +66,7 @@ class BusinessGuidesSeoTests(unittest.TestCase):
                     self.assertIn(BUSINESS_HUB_PATH, page.links)
                     self.assertIn("Exemple fictif", response.text)
                     self.assertTrue(any(urlsplit(link).hostname.endswith(("canada.ca", "quebec.ca", "revenuquebec.ca")) for link in page.links if link and urlsplit(link).hostname))
-                    self.assertTrue(any(link in page.links for link in ("/?dossiers_ia=1", "/?demarches=1")))
+                    self.assertIn(GUIDES[path.rsplit("/", 1)[1]]["target"], page.links)
 
     def test_legal_and_creator_pages_have_unique_metadata(self):
         c = TestClient(app)

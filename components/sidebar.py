@@ -3,7 +3,7 @@
 import streamlit as st
 
 
-PRIMARY_PAGES = ["Accueil", "Dossiers IA", "Dossiers professionnels", "Démarches officielles"]
+PRIMARY_PAGES = ["Accueil", "Démarches officielles", "Dossiers IA", "Dossiers professionnels"]
 LEGACY_PAGES = ["Mon budget", "Comparer mes offres", "Mes questions", "Analyser", "Mes propriétés", "Marché", "Premium"]
 SECONDARY_PAGES = LEGACY_PAGES + ["Dossiers IA", "Espace professionnels", "Espace créateur", "Mon compte", "À propos", "Confidentialité", "Donner mon avis", "Démonstration"]
 PAGE_ALIASES = {
@@ -36,7 +36,7 @@ def show_sidebar() -> str:
 
     st.sidebar.markdown(
         "<div class='brand-mark'>CE</div><h2 class='sidebar-brand'>Cenlio</h2>"
-        "<p class='sidebar-tagline'>Moins de paperasse. Un dossier plus clair.</p>",
+        "<p class='sidebar-tagline'>Vos démarches. Un dossier clair.</p>",
         unsafe_allow_html=True,
     )
     # A secondary page must not leave the previous primary destination selected:
@@ -49,6 +49,7 @@ def show_sidebar() -> str:
         label_visibility="collapsed",
     )
 
+    st.sidebar.caption("Démarches : appels d’offres · permis · justificatifs fiscaux")
     st.sidebar.caption("IA : travaux et rénovation · factures et reçus · fiche fournisseur")
     st.sidebar.button("Offres et abonnements", key="commercial_offers", width="stretch", on_click=_secondary, args=("Premium",))
     st.sidebar.button("Équipes et devis", key="secondary_pros", width="stretch", on_click=_secondary, args=("Espace professionnels",))
