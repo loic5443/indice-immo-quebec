@@ -9,12 +9,25 @@ ORIGIN = "https://cenlio.onrender.com"
 GUIDE_PATH = "/valeur-propriete-quebec"
 CONTRACTOR_PATH = "/dossiers-ia-entrepreneurs-quebec"
 BUSINESS_HUB_PATH = "/guides-entrepreneurs-quebec"
+FACEBOOK_URL = "https://www.facebook.com/1488298691032316/"
+INSTAGRAM_URL = "https://www.instagram.com/cenlio.quebec/"
+CONTACT_EMAIL = "contactcenlio@gmail.com"
 BUSINESS_GUIDE_PATHS = (
     "/guides/classer-factures-recus-entreprise",
     "/guides/preparer-soumission-appel-offres-quebec",
     "/guides/dossier-permis-renovation-quebec",
     "/guides/justificatifs-fiscaux-arc-revenu-quebec",
 )
+SHARE_CARDS = {
+    "/": ("cenlio", "Cenlio : vos démarches, un dossier clair"),
+    BUSINESS_HUB_PATH: ("cenlio", "Cenlio : vos démarches, un dossier clair"),
+    CONTRACTOR_PATH: ("dossiers-ia", "Cenlio : préparez et vérifiez vos Dossiers IA"),
+    BUSINESS_GUIDE_PATHS[0]: ("dossiers-ia", "Cenlio : préparez et vérifiez vos Dossiers IA"),
+    BUSINESS_GUIDE_PATHS[1]: ("appel-offres", "Cenlio : préparer vos pièces pour un appel d’offres"),
+    BUSINESS_GUIDE_PATHS[2]: ("permis", "Cenlio : préparer vos documents de permis de rénovation"),
+    BUSINESS_GUIDE_PATHS[3]: ("fiscal", "Cenlio : organiser les pièces justificatives demandées"),
+}
+SHARE_CARD_SLUGS = frozenset(item[0] for item in SHARE_CARDS.values())
 TITLE = "Cenlio | Préparer vos dossiers et démarches au Québec"
 DESCRIPTION = "Préparez les pièces de vos appels d’offres, permis de rénovation et demandes de justificatifs fiscaux au Québec. Démarches gratuites avec un compte; Dossiers IA distincts."
 
@@ -29,24 +42,47 @@ def favicon_png():
 
 def metadata(title=TITLE, description=DESCRIPTION, path="/"):
     url = ORIGIN + path
+    card = SHARE_CARDS.get(path)
+    image = ORIGIN + (f"/partage/{card[0]}.png" if card else "/favicon.png")
+    image_alt = card[1] if card else "Logo Cenlio"
+    width, height = (1200, 630) if card else (192, 192)
     data = {"@context": "https://schema.org", "@graph": [
-        {"@type": "Organization", "@id": ORIGIN + "/#organization", "name": "Cenlio", "url": ORIGIN + "/", "email": "contactcenlio@gmail.com", "logo": ORIGIN + "/favicon.png"},
+        {"@type": "Organization", "@id": ORIGIN + "/#organization", "name": "Cenlio", "url": ORIGIN + "/", "email": CONTACT_EMAIL, "logo": ORIGIN + "/favicon.png", "sameAs": [FACEBOOK_URL, INSTAGRAM_URL]},
         {"@type": "WebSite", "@id": ORIGIN + "/#website", "name": "Cenlio", "url": ORIGIN + "/", "inLanguage": "fr-CA", "publisher": {"@id": ORIGIN + "/#organization"}},
     ]}
+    if path in BUSINESS_GUIDE_PATHS:
+        data["@graph"].extend([
+            {"@type": "Article", "@id": url + "#article", "headline": title,
+             "description": description, "mainEntityOfPage": url, "inLanguage": "fr-CA",
+             "image": image, "publisher": {"@id": ORIGIN + "/#organization"},
+             "author": {"@id": ORIGIN + "/#organization"}},
+            {"@type": "BreadcrumbList", "itemListElement": [
+                {"@type": "ListItem", "position": 1, "name": "Cenlio", "item": ORIGIN + "/"},
+                {"@type": "ListItem", "position": 2, "name": "Guides pratiques", "item": ORIGIN + BUSINESS_HUB_PATH},
+                {"@type": "ListItem", "position": 3, "name": title, "item": url},
+            ]},
+        ])
     return (f'<title>{escape(title)}</title>\n'
             f'<meta name="description" content="{escape(description, quote=True)}">\n'
             f'<link rel="canonical" href="{url}">\n'
             '<link rel="icon" type="image/png" sizes="192x192" href="/favicon.png">\n'
             '<meta name="google-site-verification" content="ru_zdMYM8dMsKIbKy08xdxPFOB8mIg8LakDqlcDz74M">\n'
-            '<meta property="og:type" content="website">\n'
+            f'<meta property="og:type" content="{"article" if path in BUSINESS_GUIDE_PATHS else "website"}">\n'
             '<meta property="og:site_name" content="Cenlio">\n'
-            f'<meta property="og:image" content="{ORIGIN}/favicon.png">\n'
-            '<meta property="og:image:alt" content="Logo Cenlio">\n'
+            f'<meta property="og:image" content="{image}">\n'
+            '<meta property="og:image:type" content="image/png">\n'
+            f'<meta property="og:image:width" content="{width}">\n'
+            f'<meta property="og:image:height" content="{height}">\n'
+            f'<meta property="og:image:alt" content="{escape(image_alt, quote=True)}">\n'
             '<meta property="og:locale" content="fr_CA">\n'
             f'<meta property="og:title" content="{escape(title, quote=True)}">\n'
             f'<meta property="og:description" content="{escape(description, quote=True)}">\n'
             f'<meta property="og:url" content="{url}">\n'
-            '<meta name="twitter:card" content="summary">\n'
+            f'<meta name="twitter:card" content="{"summary_large_image" if card else "summary"}">\n'
+            f'<meta name="twitter:title" content="{escape(title, quote=True)}">\n'
+            f'<meta name="twitter:description" content="{escape(description, quote=True)}">\n'
+            f'<meta name="twitter:image" content="{image}">\n'
+            f'<meta name="twitter:image:alt" content="{escape(image_alt, quote=True)}">\n'
             f'<script type="application/ld+json">{json.dumps(data, ensure_ascii=False)}</script>')
 
 
@@ -122,7 +158,7 @@ def prepare_streamlit():
 <li><a href="/comparer-offres-hypothecaires-quebec">Quelle offre hypothécaire coûte le moins cher?</a></li>
 <li><a href="/professionnels">Cenlio pour les professionnels</a></li></ul>
 <p>Activez JavaScript pour utiliser les outils avec vos chiffres. Un premier résultat personnel est offert par outil avec un compte; Premium permet de nouveaux calculs. ImmoValue exige les comparables admissibles et la superficie habitable. Les résultats ne remplacent pas une préapprobation ou une évaluation professionnelle.</p>
-<p><a href="mailto:contactcenlio@gmail.com">Contacter Cenlio</a> · <a href="/conditions">Conditions</a> · <a href="/confidentialite">Confidentialité</a></p></main></noscript>'''
+<p><a href="mailto:contactcenlio@gmail.com">Contacter Cenlio</a> · <a href="https://www.facebook.com/1488298691032316/">Facebook Cenlio</a> · <a href="https://www.instagram.com/cenlio.quebec/">Instagram Cenlio</a> · <a href="/conditions">Conditions</a> · <a href="/confidentialite">Confidentialité</a></p></main></noscript>'''
     html = re.sub(r'<noscript>.*?</noscript>', fallback, html, count=1, flags=re.S)
     html = html.replace("</head>", "<!-- cenlio-seo -->" + metadata() + "</head>", 1)
     index.write_text(html, encoding="utf-8")

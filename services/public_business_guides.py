@@ -1,11 +1,12 @@
 """Public educational resources for real Quebec document-preparation needs."""
 from html import escape
+from urllib.parse import quote, urlencode
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import HTMLResponse
 
 from services.public_examples import shell
-from services.public_seo import BUSINESS_HUB_PATH, CONTRACTOR_PATH
+from services.public_seo import BUSINESS_HUB_PATH, CONTRACTOR_PATH, ORIGIN, FACEBOOK_URL, INSTAGRAM_URL
 
 router = APIRouter()
 GUIDES = {
@@ -79,6 +80,18 @@ GUIDES = {
 }
 
 
+def _reader_actions(path):
+    url = ORIGIN + path
+    share = "https://www.facebook.com/sharer/sharer.php?" + urlencode({"u": url})
+    email = "mailto:?" + urlencode({"subject": "Un guide Cenlio à découvrir", "body": url}, quote_via=quote)
+    return (f'<section class="card"><h2>Utile pour votre équipe?</h2>'
+            '<p>Partagez ce guide gratuit avec un collègue ou suivez Cenlio pour retrouver d’autres conseils pratiques.</p>'
+            f'<div class="actions"><a href="{escape(share, quote=True)}">Partager sur Facebook</a>'
+            f'<a href="{escape(email, quote=True)}">Envoyer le lien par courriel</a></div>'
+            f'<p><a href="{FACEBOOK_URL}">Cenlio sur Facebook</a> · <a href="{INSTAGRAM_URL}">Cenlio sur Instagram</a></p>'
+            '<p class="small">Une question sur vos documents? <a href="mailto:contactcenlio@gmail.com?subject=Question%20sur%20Cenlio">Écrivez à Cenlio</a>. Ne joignez pas de document confidentiel au premier message.</p></section>')
+
+
 def _guides_links(exclude=""):
     return '<ul>' + ''.join(
         f'<li><a href="/guides/{slug}">{escape(item["title"])}</a></li>'
@@ -94,6 +107,7 @@ def business_guides_hub():
         item = GUIDES[slug]
         body += f'<section class="card"><h2><a href="/guides/{slug}">{escape(item["title"])}</a></h2><p>{escape(item["description"])}</p></section>'
     body += f'<section class="card"><h2>Passer de la lecture à vos documents</h2><p>Les <a href="{CONTRACTOR_PATH}">Dossiers IA</a> préparent un brouillon de travail à vérifier. Les démarches officielles sont un parcours distinct et gratuit qui repose sur les exigences réelles de l’autorité.</p><a class="btn" href="/?demarches=1">Préparer une démarche officielle</a></section>'
+    body += _reader_actions(BUSINESS_HUB_PATH)
     return shell("Guides pratiques pour entrepreneurs du Québec", BUSINESS_HUB_PATH, body,
                  description="Guides gratuits pour classer les factures et reçus, préparer un appel d’offres, un permis de rénovation ou une demande de pièces fiscales au Québec.")
 
@@ -105,6 +119,9 @@ def business_guide(slug: str):
         raise HTTPException(status_code=404)
     path = '/guides/' + slug
     body = f'<nav aria-label="Fil d’Ariane"><a href="{BUSINESS_HUB_PATH}">Guides pour les entrepreneurs</a></nav><article><h1>{escape(item["title"])}</h1><p class="lead">{escape(item["lead"])}</p>'
+    body += (f'<div class="actions"><a class="btn" href="{item["target"]}">{escape(item["cta"])}</a>'
+             '<a href="#guide">Lire le guide</a></div>'
+             '<p class="small" id="guide">Le guide est gratuit et accessible sans compte.</p>')
     for title, content in item["sections"]:
         body += f'<section class="card"><h2>{escape(title)}</h2>{content}</section>'
     body += '<section class="card"><h2>Sources officielles à consulter</h2><ul>'
@@ -112,4 +129,5 @@ def business_guide(slug: str):
     body += '</ul><p class="small">Consultez les exigences en vigueur propres à votre situation.</p></section></article>'
     body += f'<section class="card"><h2>Travaillez sur votre dossier</h2><a class="btn" href="{item["target"]}">{escape(item["cta"])}</a><p><a href="{CONTRACTOR_PATH}">Découvrir les outils Cenlio pour les entrepreneurs</a></p></section>'
     body += '<section><h2>Autres guides pour votre entreprise</h2>' + _guides_links(exclude=slug) + '</section>'
+    body += _reader_actions(path)
     return shell(item["seo_title"], path, body, description=item["description"])

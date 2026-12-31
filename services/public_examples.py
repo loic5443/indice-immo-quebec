@@ -4,7 +4,7 @@ from html import escape
 import json
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import HTMLResponse, FileResponse
-from services.public_seo import metadata, ORIGIN, CONTRACTOR_PATH, BUSINESS_HUB_PATH, BUSINESS_GUIDE_PATHS
+from services.public_seo import metadata, ORIGIN, CONTRACTOR_PATH, BUSINESS_HUB_PATH, BUSINESS_GUIDE_PATHS, FACEBOOK_URL, INSTAGRAM_URL
 
 router=APIRouter()
 ASSETS=Path(__file__).resolve().parents[1]/'assets'/'campaign'
@@ -36,7 +36,7 @@ def shell(title, path, body, description=None, video=None):
     if video:
         head += video_metadata(video)
     footer_title = 'Vos documents, un dossier clair.' if path in (CONTRACTOR_PATH, BUSINESS_HUB_PATH, *BUSINESS_GUIDE_PATHS) else 'L’immobilier, plus clair.'
-    return '<!doctype html><html lang="fr-CA"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+head+STYLE+'</head><body><header><a class="brand" href="/">Cenlio</a><nav><a href="/exemples">Les exemples</a><a href="/professionnels">Pour les professionnels</a><a href="/dossiers-ia-entrepreneurs-quebec">Dossiers IA pour entrepreneurs</a><a href="/guides-entrepreneurs-quebec">Guides pratiques</a></nav></header><main>'+body+'</main><footer><p>Cenlio — '+footer_title+'</p><nav><a href="/">Les outils Cenlio</a><a href="/budget-achat-maison-quebec">Budget d’achat</a><a href="/valeur-propriete-quebec">Valeur d’une propriété</a><a href="/comparer-offres-hypothecaires-quebec">Offres hypothécaires</a><a href="/conditions">Conditions</a><a href="/confidentialite">Confidentialité</a><a href="mailto:contactcenlio@gmail.com">contactcenlio@gmail.com</a></nav></footer></body></html>'
+    return '<!doctype html><html lang="fr-CA"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+head+STYLE+'</head><body><header><a class="brand" href="/">Cenlio</a><nav><a href="/exemples">Les exemples</a><a href="/professionnels">Pour les professionnels</a><a href="/dossiers-ia-entrepreneurs-quebec">Dossiers IA pour entrepreneurs</a><a href="/guides-entrepreneurs-quebec">Guides pratiques</a></nav></header><main>'+body+'</main><footer><p>Cenlio — '+footer_title+'</p><nav><a href="/">Les outils Cenlio</a><a href="/budget-achat-maison-quebec">Budget d’achat</a><a href="/valeur-propriete-quebec">Valeur d’une propriété</a><a href="/comparer-offres-hypothecaires-quebec">Offres hypothécaires</a><a href="/conditions">Conditions</a><a href="/confidentialite">Confidentialité</a><a href="mailto:contactcenlio@gmail.com">contactcenlio@gmail.com</a><a href="'+FACEBOOK_URL+'">Facebook Cenlio</a><a href="'+INSTAGRAM_URL+'">Instagram Cenlio</a></nav></footer></body></html>'
 def clip(slug):
     return f'<video controls playsinline preload="none" poster="/videos/cenlio-{slug}.png" aria-label="Démonstration Cenlio : {slug}"><source src="/videos/cenlio-{slug}.mp4" type="video/mp4">Votre navigateur ne lit pas cette vidéo. <a href="/videos/cenlio-{slug}.mp4">Ouvrir la vidéo</a></video>'
 def guide(slug):

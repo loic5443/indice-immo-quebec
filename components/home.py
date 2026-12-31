@@ -2,6 +2,7 @@
 import streamlit as st
 from components.sidebar import go_to
 from components.official_navigation import JOURNEYS, open_official_workflow
+from services.public_seo import FACEBOOK_URL, INSTAGRAM_URL
 
 
 def _trial():
@@ -41,6 +42,7 @@ def show_home():
     st.markdown("**1. Décrivez votre demande · 2. Ajoutez les documents nécessaires · 3. Vérifiez et exportez.**")
     st.caption("Cenlio organise vos pièces et contrôle leur présence, leur format et vos confirmations, sans fournisseur IA dans ces trois parcours. Les exigences réelles de l’autorité font foi; Cenlio ne signe, ne dépose et ne garantit aucune acceptation.")
     st.button("Préparer ma démarche officielle", on_click=open_official_workflow, key="home_official_dossier", width="stretch")
+    st.markdown("**Une question avant de commencer?** [Écrivez à Cenlio](mailto:contactcenlio@gmail.com?subject=Question%20sur%20Cenlio) ou [consultez nos guides gratuits](/guides-entrepreneurs-quebec).")
     st.divider()
     st.subheader("Gagnez aussi du temps avec les Dossiers IA")
     st.write("Déposez vos soumissions, factures et propositions de fournisseurs pour préparer un brouillon de travail avec les renseignements et leurs sources à vérifier.")
@@ -71,4 +73,12 @@ def show_home():
         st.caption('Inclus avec Cenlio Professionnel à 199 CAD/mois ou 1 999 CAD/an, cinq nouveaux dossiers immobiliers par mois pour un utilisateur, taxes applicables, s’il y a lieu. Conditions détaillées avant paiement.')
         for label,page in [('Mon budget d’achat','Mon budget'),('Comparer des hypothèques','Comparer mes offres'),('Analyser une propriété','Analyser')]:
             st.button(label,on_click=go_to,args=(page,),key='home_'+page)
-    st.markdown('[Dossiers IA pour les entrepreneurs](/dossiers-ia-entrepreneurs-quebec) · [Guides pratiques gratuits](/guides-entrepreneurs-quebec) · [Parler à Cenlio](mailto:contactcenlio@gmail.com) · [Confidentialité](/confidentialite) · [Conditions](/conditions)')
+    st.divider()
+    st.subheader("Restons en contact")
+    st.write("Retrouvez nos conseils et démonstrations pour préparer vos dossiers au Québec. Une question ou des besoins d’équipe? Écrivez-nous pour discuter d’une offre adaptée, sans engagement.")
+    contact, facebook, instagram = st.columns(3)
+    contact.link_button("Écrire à Cenlio", "mailto:contactcenlio@gmail.com?subject=Question%20sur%20Cenlio", width="stretch")
+    facebook.link_button("Facebook Cenlio", FACEBOOK_URL, width="stretch")
+    instagram.link_button("Instagram Cenlio", INSTAGRAM_URL, width="stretch")
+    st.caption("Pour votre sécurité, ne transmettez pas de documents confidentiels au premier courriel.")
+    st.markdown('[Dossiers IA pour les entrepreneurs](/dossiers-ia-entrepreneurs-quebec) · [Guides pratiques gratuits](/guides-entrepreneurs-quebec) · [Confidentialité](/confidentialite) · [Conditions](/conditions)')
