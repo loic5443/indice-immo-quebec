@@ -112,6 +112,35 @@ def meaningful(value):
         'absent', 'absente', 'inconnu', 'inconnue', 'à compléter', 'à confirmer', 'n/a', 'néant'}
 
 
+def date_only_reference(value):
+    """A date or timestamp alone is not a client/project identifier.
+
+    Do not reject alphanumeric references containing dates, or plain
+    digit-only IDs (e.g. 20270208) that could legitimately be project IDs.
+    """
+    text = normalized(value).strip(" .;,:()[]")
+    text = re.sub(r"^date(?: de début)?(?: souhaitée| prévue| révisée)?\s*:\s*", "", text)
+    day = r"(?:0?[1-9]|[12]\d|3[01])"
+    month = r"(?:0?[1-9]|1[0-2])"
+    year = r"(?:19|20)\d{2}"
+    if re.fullmatch(year + r"[-/.]" + month + r"[-/.]" + day
+                    + r"(?:[t ]\d{1,2}:\d{2}(?::\d{2})?(?:z|[+-]\d{2}:?\d{2})?)?", text):
+        return True
+    if re.fullmatch(r"(?:" + day + r"[-/.]" + month + "|" + month + r"[-/.]" + day
+                    + r")[-/.](?:" + year + r"|\d{2})", text):
+        return True
+    months = (r"janv(?:ier)?|févr?(?:ier)?|fevr?(?:ier)?|mars|avr(?:il)?|mai|juin|juil(?:let)?|"
+              r"août|aout|sept(?:embre)?|oct(?:obre)?|nov(?:embre)?|déc(?:embre)?|dec(?:embre)?")
+    return bool(re.fullmatch(day + r"(?:er)?\s+(?:" + months + r")\.?\s+" + year, text))
+
+
+def _date_reference_fragment(value, following):
+    # A sentence-separator regex can stop at a dot inside a numeric date or
+    # a French month abbreviation; don't reintroduce that fragment as a client.
+    tail = re.match(r"(?:\.\d{1,4}){1,2}|\.\s+(?:19|20)\d{2}\b", following)
+    return date_only_reference(value) or bool(tail and date_only_reference(value+tail.group()))
+
+
 def _renovation_sources(found, blocks):
     """Keep the original offer distinct from an explicitly unsigned amendment."""
     documents={}
@@ -159,7 +188,7 @@ def _renovation_sources(found, blocks):
                 if not meaningful(v) or len(found)>=40 or len(v)>300 or len(m[0].strip())>600:continue
                 if field in {'municipality','quote_reference','contractor','valid_until','duration','project_address'} and any(c['field']==field and normalized(c['value']).rstrip('.')==normalized(v) for c in found):continue
                 if field=='payment_terms' and any(c['field']==field and c['document']==b['document'] and normalized(c['value']).rstrip('.') in normalized(v) for c in found):continue
-                if field=='client_reference' and (not any(c.isalpha() for c in v) or re.match(r'aucun|non (?:précisé|communiqué)|sans objet',v,re.I)):continue
+                if field=='client_reference' and (_date_reference_fragment(v, b['text'][m.end(1):]) or re.match(r'aucun|non (?:précisé|communiqué)|sans objet',v,re.I)):continue
                 if any(c['field']==field and c['document']==b['document'] and normalized(c['value'])==normalized(v) for c in found):continue
                 found.append(dict(field=field,value=v,quote=m[0].strip()[:600],document=b['document'],location=b['location'],ocr=b['ocr']))
     text={name:normalized(' '.join(parts)) for name,parts in documents.items()}
@@ -219,7 +248,8 @@ def ground(profile, answer, blocks):
             quote=source[max(0,match.start()-52):match.end()+32]
         absence_number=field in {'contractor_license','business_number'} and bool(re.search(r'\baucun\b|\babsent\b|\bnon fourni\b|\bnon indiqué\b',normalized(value)))
         reference_not_address=field=='project_address' and bool(re.fullmatch(r'(?:projet|référence|dossier)\s*:.*',normalized(value)))
-        if not meaningful(value) or absence_number or reference_not_address or normalized(value) not in normalized(quote):
+        date_not_client = field == 'client_reference' and date_only_reference(value)
+        if not meaningful(value) or absence_number or reference_not_address or date_not_client or normalized(value) not in normalized(quote):
             rejected += 1
             continue
         if not block or normalized(quote) not in normalized(block['text']):
@@ -291,7 +321,8 @@ def request_ai(profile, blocks, timeout, env=None, post=None, diagnostics=None):
         instructions += (' quote_reference : recherche le numéro dans les titres ET les références de soumission. '
                          'quoted_cost : conserve les prix totaux indiqués des soumissions et des avenants, avec devise et taxes si elles sont indiquées. '
                          'Un budget cible du client, un acompte ou un sous-total ne remplace pas le total de soumission. '
-                         'planned_date : conserve les dates de début souhaitées initiales et révisées, sans les confondre avec une date de validité ou d’émission.')
+                         'planned_date : conserve les dates de début souhaitées initiales et révisées, sans les confondre avec une date de validité ou d’émission. '
+                         'client_reference : un nom ou un identifiant de client/projet, jamais une date seule. Conserve les identifiants explicites même s’ils contiennent des nombres ou une date.')
     elif profile == 'supplier':
         instructions += ' email : conserve tous les courriels professionnels distincts trouvés dans les documents; leur rôle sera vérifié par l’utilisateur.'
     instructions += ' Ne remplis pas un champ avec une mention d’absence comme NON INDIQUÉ, non fourni ou N/A. Omet ces propositions. Le champ quote doit contenir le passage exact incluant value, jamais un numéro de page.'

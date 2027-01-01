@@ -158,13 +158,14 @@ def build_pdf(result):
     else:
         sections=(('Projet et travaux',['municipality','project_address','client_reference','work_description','materials']),('Entreprise et proposition',['contractor','contractor_license','quote_reference','quoted_cost','payment_terms','exclusions']),('Calendrier',['planned_date','duration','valid_until'])) if result['profile']=='renovation' else (('Fiche fournisseur',list(fields)),)
         for title,keys in sections:
-            story.append(p(title,'Heading2'))
+            section_heading=[p(title,'Heading2')]
             for key in keys:
                 if key not in fields:continue
                 matches=[(ref,c) for ref,c in indexed if c['field']==key]
                 values={}
                 for ref,c in matches:values.setdefault(c['value'],[]).append(ref)
-                content=[p(fields[key],'Heading3')]
+                content=section_heading+[p(fields[key],'Heading3')]
+                section_heading=[]
                 if not values:content.append(p('À compléter ou à confirmer.'))
                 for value,refs in values.items():content.append(p(value+'  ['+', '.join(refs)+']'))
                 if key not in multi and len({normalized(v) for v in values})>1:content.append(p('Plusieurs valeurs : confirmer celle à retenir.'))

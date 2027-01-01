@@ -11,42 +11,58 @@ from services.billing_service import BillingError, billing_config
 def _free_estimation_limit(quota_enforced):
     return ("Une estimation ImmoValue complète par mois", "1 complète / mois lorsque calculable") if quota_enforced else ("Quota mensuel désactivé pendant la bêta", "Quota bêta désactivé · estimations lorsque calculables")
 
+def _open_pro_examples():
+    st.session_state['dossier_examples_open'] = True
+    go_to('Dossiers IA')
+
+
 def show_premium():
     user = current_user() if is_authenticated() else None
     st.title('Les offres Cenlio pour votre entreprise')
     handle_billing_return(user, DATABASE_PATH)
-    st.write('Gagnez du temps sur vos documents de travail : retrouvez les renseignements et leurs sources, vérifiez-les et exportez vos dossiers.')
-    with st.container(border=True):
-        st.subheader('Cenlio Professionnel')
-        st.markdown('**199 CAD/mois ou 1 999 CAD/an, plus taxes applicables** · un utilisateur')
-        st.write('Trois types de dossiers IA : travaux et rénovation (soumissions et avenants), factures et reçus, fiche fournisseur.')
-        st.write('PDF à vérifier pour les trois types; export CSV des factures et reçus après vérification. Enregistrez les résultats dans votre espace privé si vous le souhaitez.')
-        st.caption('Premier brouillon IA réussi gratuit par compte, sans carte. Les échecs ne consomment pas cet essai. Ensuite, l’abonnement permet de nouvelles préparations IA.')
-        st.caption('Même avec abonnement : 3 tentatives par compte et 30 pour tout le site par jour UTC, dont 10 réservées aux abonnés, échecs compris. Aucun dépassement facturé automatiquement. Disponibilité selon le fournisseur.')
-        st.caption('Renouvellement automatique mensuel ou annuel selon votre choix; annulation du renouvellement dans la facturation. Cinq nouveaux dossiers immobiliers « vendre pour acheter » par mois sont aussi inclus, sans report.')
-        st.button('Essayer mes Dossiers IA', on_click=go_to, args=('Dossiers IA',), key='premium_try_ai', type='primary', width='stretch')
-        try:
-            config = billing_config()
-        except BillingError as error:
-            config = None
-            st.info(str(error))
-        if config:
-            from components.transition import _billing
-            with st.expander('Choisir ou gérer Cenlio Professionnel', expanded=True):
-                if config.mode == 'test':
-                    st.warning('Mode de test : aucun paiement réel. Utilisez uniquement une carte de test Stripe.')
-                if user:
-                    _billing(user, DATABASE_PATH)
-                else:
-                    st.button("Créer mon compte professionnel", on_click=_open_account_for_premium, key="pro_signup", type="primary", width="stretch")
-        else:
-            st.caption('Facturation professionnelle indisponible actuellement. Aucun paiement n’est demandé ici.')
-    with st.container(border=True):
-        st.subheader('Démarches officielles — accès sans abonnement')
-        st.write('Appels d’offres publics du Québec, justificatifs fiscaux (ARC ou Revenu Québec) et permis de rénovation municipal partout au Québec.')
-        st.write('Avec un compte gratuit, préparez les exigences officielles et les pièces de votre dossier, sans fournisseur IA. Téléchargez une archive ZIP si tous les contrôles sont satisfaits.')
-        st.caption('Cet outil ne déclenche aucun paiement. Cenlio ne signe ni ne dépose et ne garantit aucune acceptation; les exigences de l’autorité font foi.')
-        st.button('Préparer ma démarche officielle', on_click=go_to, args=('Démarches officielles',), key='premium_official', width='stretch')
+    st.write("Choisissez selon votre besoin : constituer gratuitement vos pièces officielles ou préparer régulièrement des dossiers de travail à partir de vos documents.")
+    with st.container(key="offer_comparison"):
+        free, professional = st.columns(2, gap="medium", vertical_alignment="top")
+        with free:
+            with st.container(border=True):
+                st.markdown('<p class="cenlio-plan-kicker">ACCÈS GRATUIT</p>',unsafe_allow_html=True)
+                st.subheader('Démarches officielles — accès sans abonnement')
+                st.markdown('<p class="cenlio-plan-price">0 CAD <small>avec un compte gratuit</small></p>',unsafe_allow_html=True)
+                st.write('Préparez vos pièces pour les appels d’offres publics, les permis municipaux de rénovation partout au Québec et certaines demandes de justificatifs fiscaux de l’ARC ou de Revenu Québec.')
+                st.markdown("- Liste des exigences réelles et pièces correspondantes.\n- Contrôles de présence, de format et de vos confirmations.\n- Export d’une archive ZIP si les contrôles sont satisfaits.")
+                st.caption('Aucune transmission à un fournisseur IA dans ces parcours; aucun paiement. Cenlio ne signe ni ne dépose et ne garantit aucune acceptation.')
+                st.button('Préparer ma démarche officielle', on_click=go_to, args=('Démarches officielles',), key='premium_official', width='stretch', type='primary')
+                st.link_button('Voir les guides gratuits, sans compte', '/guides-entrepreneurs-quebec', width='stretch')
+        with professional:
+            with st.container(border=True):
+                st.markdown('<p class="cenlio-plan-kicker">ABONNEMENT POUR UN UTILISATEUR</p>',unsafe_allow_html=True)
+                st.subheader('Cenlio Professionnel')
+                st.markdown('**199 CAD/mois ou 1 999 CAD/an, plus taxes applicables**')
+                st.caption('Paiement mensuel ou annuel en une fois selon le forfait choisi. Les démarches officielles ci-contre restent gratuites.')
+                st.markdown("- Dossiers IA : travaux et rénovation, factures et reçus, fiche fournisseur.\n- Renseignements et extraits des sources pour vérifier les propositions.\n- PDF après votre vérification; CSV des factures et reçus; enregistrement privé facultatif.\n- Cinq nouveaux dossiers immobiliers « vendre pour acheter » par mois, sans report.")
+                st.markdown('**Premier brouillon IA réussi gratuit par compte, sans carte.** Les échecs ne consomment pas cet essai. Ensuite, l’abonnement permet de nouvelles préparations IA.')
+                st.button('Essayer mes Dossiers IA', on_click=go_to, args=('Dossiers IA',), key='premium_try_ai', type='primary', width='stretch')
+                st.button('Voir les trois dossiers exemples, sans compte', on_click=_open_pro_examples, key='premium_ai_example', width='stretch')
+                st.markdown('**Limites de préparation IA, même avec l’abonnement**')
+                st.write('3 tentatives par compte et 30 pour tout le site par jour UTC, dont 10 réservées aux abonnés, échecs compris.')
+                st.caption('Disponibilité selon le fournisseur. Aucun dépassement facturé automatiquement. L’abonnement ne rend pas le traitement IA illimité.')
+                st.caption('Renouvellement automatique mensuel ou annuel selon votre choix; vous pouvez annuler le renouvellement dans la facturation.')
+    try:
+        config = billing_config()
+    except BillingError as error:
+        config = None
+        st.info(str(error))
+    if config:
+        from components.transition import _billing
+        with st.expander('Choisir ou gérer Cenlio Professionnel', expanded=True):
+            if config.mode == 'test':
+                st.warning('Mode de test : aucun paiement réel. Utilisez uniquement une carte de test Stripe.')
+            if user:
+                _billing(user, DATABASE_PATH)
+            else:
+                st.button("Créer mon compte professionnel", on_click=_open_account_for_premium, key="pro_signup", type="primary", width="stretch")
+    else:
+        st.caption('Facturation professionnelle indisponible actuellement. Aucun paiement n’est demandé ici.')
     st.button('Dossier immobilier : vendre pour acheter', on_click=go_to, args=('Dossiers professionnels',), key='premium_to_professional', width='stretch')
     with st.expander('Autre offre : Premium individuel — immobilier et outils pour particuliers'):
         _show_individual(user)

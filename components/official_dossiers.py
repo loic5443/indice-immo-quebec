@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 import streamlit as st
 from components.account import is_authenticated
 from components.tool_access import open_account
-from components.official_navigation import PREFIX, WORKFLOWS
+from components.official_navigation import PREFIX, WORKFLOWS, JOURNEYS
 from services.official_requirements_reader import read_source_hints
 from services.official_dossiers import (
     ALLOWED_TYPES, MAX_FILE_BYTES, MAX_FILES, MAX_REQUIREMENTS, MAX_TOTAL_BYTES,
@@ -293,6 +293,18 @@ def show_official_dossiers():
     if not is_authenticated():
         st.info("Connectez-vous avant d’ajouter des fichiers, pour les isoler dans votre session privée.")
         st.button("Accéder à mon compte", on_click=open_account, args=("Démarches officielles",), key=PREFIX + "account", type="primary", width="stretch")
+        with st.container(border=True):
+            st.subheader("Voir un exemple fictif avant de commencer")
+            example = {
+                "official_tender": ("Un devis demande un bordereau et un formulaire signé. Le bordereau est joint, mais la signature reste à confirmer."),
+                "official_fiscal": ("Une lettre demande des factures de janvier à mars. Une facture d’avril reste à vérifier au lieu de remplacer une pièce manquante."),
+                "official_municipal": ("Un projet de rénovation change de portée. Le dossier doit être revu à partir du formulaire municipal réellement applicable."),
+            }[WORKFLOWS[selected]]
+            slug = {"official_tender":"appel-offres", "official_fiscal":"fiscal", "official_municipal":"permis"}[WORKFLOWS[selected]]
+            guide = next(guide for item, _, _, guide in JOURNEYS if item == slug)
+            st.write(example)
+            st.caption("Illustration du contrôle documentaire : aucune exigence universelle et aucune acceptation officielle garantie. Le guide est gratuit et sans compte.")
+            st.link_button("Lire le guide et l’exemple", guide, width="stretch")
         return
     st.button("Effacer le dossier de cette session", on_click=_clear, key=PREFIX + "clear", width="stretch")
     st.warning("Les fichiers sont transmis à l’hébergement de Cenlio, traités dans la session, et ne sont pas enregistrés dans votre compte ni transmis à un fournisseur IA par ce parcours. Les fichiers exportés restent sur votre appareil. N’insérez aucun NAS, code d’accès, mot de passe, donnée bancaire ou renseignement non nécessaire. Si l’autorité exige un renseignement sensible que vous ne devez pas ajouter ici, préparez cette partie directement auprès d’elle.")

@@ -128,3 +128,31 @@ def archive(profile):
             zipped.writestr(name, data)
         zipped.writestr('LIRE-AVANT-ESSAI.txt', (NOTICE+'\n\n'+pack['title']+'\n\nPoints à vérifier (référence écrite par Cenlio, PAS un résultat IA) :\n- '+'\n- '.join(pack['checks'])+'\n\nAucune mesure de qualité ou de délai IA réel n’est incluse.').encode('utf-8'))
     return out.getvalue()
+
+
+def corrected_fictional_draft(result):
+    """Return a presentation-only copy of a historical fictional draft.
+
+    Remove only date-only client references. Preserve original measurements,
+    evidence, source inventory and all unaffected candidates. Never call IA
+    and never modify the dated benchmark report or its original PDF.
+    """
+    from copy import deepcopy
+    from services.dossier_ai import PROFILES, date_only_reference, normalized
+    draft = deepcopy(result)
+    if draft.get('profile') != 'renovation' or draft.get('reviewed'):
+        return draft, 0
+    original = draft['candidates']
+    retained = [item for item in original if not (
+        item['field'] == 'client_reference' and date_only_reference(item['value']))]
+    removed = len(original) - len(retained)
+    if removed:
+        draft.update(candidates=retained,
+                     missing=[k for k in PROFILES['renovation']['fields']
+                              if not any(item['field'] == k for item in retained)],
+                     conflicts=[k for k in PROFILES['renovation']['fields']
+                                if len({normalized(item['value']) for item in retained
+                                        if item['field'] == k}) > 1],
+                     rejected=int(draft.get('rejected', 0)) + removed,
+                     label='Exemple fictif — reprise du brouillon historique après filtre de champ, sans nouvel essai IA')
+    return draft, removed

@@ -303,10 +303,13 @@ def _library(user,path):
 def show_workspace(path,user,enabled,allowed,examples):
     st.markdown('<p class="cenlio-kicker">CENLIO · VOTRE ESPACE DE TRAVAIL</p>',unsafe_allow_html=True)
     st.title('Dossiers IA — préparez vos documents de travail')
-    st.write('Trois types de dossiers IA sont disponibles actuellement :')
-    st.markdown('**Travaux et rénovation** — soumission ou avenant : travaux, montants, dates, matériaux et conditions.\n\n'
-                '**Factures et reçus** — fournisseur, numéro, date, sous-total, taxes et total; export CSV après vérification.\n\n'
-                '**Fiche fournisseur** — coordonnées commerciales, numéro d’entreprise et service proposé, si indiqués.')
+    if user:
+        st.write('Trois types de dossiers IA sont disponibles actuellement :')
+        st.markdown('**Travaux et rénovation** — soumission ou avenant : travaux, montants, dates, matériaux et conditions.\n\n'
+                    '**Factures et reçus** — fournisseur, numéro, date, sous-total, taxes et total; export CSV après vérification.\n\n'
+                    '**Fiche fournisseur** — coordonnées commerciales, numéro d’entreprise et service proposé, si indiqués.')
+    else:
+        st.write('Trois types de dossiers : Travaux et rénovation, Factures et reçus, Fiche fournisseur. Déposez vos documents; l’IA propose les renseignements lisibles et leurs sources, que vous vérifiez avant de télécharger votre dossier.')
     st.caption('Ces parcours préparent des dossiers de travail à vérifier, pas des démarches officielles complètes. Un document mal adapté peut donner un résultat incomplet; sans renseignement vérifiable, aucun dossier n’est produit. Le Dossier immobilier « vendre pour acheter » est un outil distinct.')
     st.markdown('<div class="cenlio-steps"><span><b>1</b> Déposez</span><span><b>2</b> Vérifiez</span><span><b>3</b> Téléchargez</span></div>',unsafe_allow_html=True)
     owner=user['id'] if user else None
@@ -316,12 +319,13 @@ def show_workspace(path,user,enabled,allowed,examples):
         st.session_state['dossier_ai_owner']=owner
     if not enabled:st.warning('IA non activée : les exemples restent consultables. Aucun document ne sera envoyé à un fournisseur IA.')
     if not user:
+        examples()
         st.subheader('Commencez dans votre espace privé')
         left,right=st.columns(2)
         left.button('Créer mon compte gratuit',type='primary',on_click=_account,args=(True,),key='dossier_ai_signup',width='stretch')
         right.button('J’ai déjà un compte',on_click=_account,key='dossier_ai_login',width='stretch')
         st.caption('Un premier brouillon IA réussi gratuit par compte, sans carte. Ensuite, 199 CAD/mois ou 1 999 CAD/an, plus taxes applicables, s’il y a lieu.')
-        examples();return
+        return
     from services.dossier_ai_service import access_state
     from components.transition import _billing
     from components.billing import handle_billing_return
