@@ -50,7 +50,11 @@ page.show_premium()
                          "Premier brouillon IA réussi gratuit par compte, sans carte",
                          "3 tentatives par compte et 30 pour tout le site par jour UTC, dont 10 réservées aux abonnés",
                          "Démarches officielles — accès sans abonnement", "archive ZIP",
-                         "ne garantit aucune acceptation"):
+                         "ne garantit aucune acceptation",
+                         "Combien valent 4 heures de paperasse par mois?",
+                         "50 CAD", "200 CAD de temps valorisé",
+                         "Exemple hypothétique, pas une économie garantie",
+                         "389 CAD avant taxes", "2 388 CAD"):
             self.assertIn(fragment, copy)
         self.assertNotIn("tarif annuel réservé de 999", copy)
         self.assertTrue(any(x.label.startswith("Autre offre : Premium individuel") for x in app.expander))

@@ -38,6 +38,10 @@ class ContractorPublicDisclosureTests(unittest.TestCase):
         self.assertIn('name="description"',html)
         for exact in ('199 $ CA par mois ou 1 999 $ CA par an',
                       'plus taxes applicables',
+                      'Combien valent 4 heures de paperasse par mois?',
+                      '50 CAD', '200 CAD de temps valorisé',
+                      'Exemple hypothétique, pas une économie garantie',
+                      '389 CAD avant taxes', '2 388 CAD',
                       'premier brouillon IA réussi est gratuit, une seule fois par compte et sans carte',
                       '3 tentatives par compte et 30 pour tout le site par jour UTC, dont 10 réservées aux abonnés, échecs compris',
                       '4 Mo maximum par fichier et de 8 Mo au total',
